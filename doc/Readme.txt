@@ -1,0 +1,28 @@
+STM32Cube programming software for STM32 microcontrollers
+=========================================================
+
+Features
+========
+ . Supports Motorola S19, Intel HEX, ELF, and
+   binary formats
+ . Erases, programs, views and verifies the
+   content of the device Flash memory
+ . Supports debug and bootloader interfaces:
+   - ST-LINK debug probe (JTAG/SWD)
+   - SEGGER J-Link debug probes / Flasher programmers (SWD) 
+   - UART, USB DFU, I2C, SPI, and CAN bootloader interfaces
+ . Programs, erases and verifies external
+   memories, with examples of external Flash
+   loaders to help users to develop loaders for
+   specific external memories
+ . Automates STM32 programming (erase, verify,
+   programming, configuring option bytes)
+ . Allows OTP memory programming
+ . Supports the programming and configuring of
+   option bytes
+ . Offers a command-line interface
+ . ST-LINK/V2 firmware upgrade
+	
+Description
+============
+For more details see the user manual of the STM32CubeProgrammer	

@@ -1,0 +1,1786 @@
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 1
+
+
+   1              		.cpu cortex-m3
+   2              		.arch armv7-m
+   3              		.fpu softvfp
+   4              		.eabi_attribute 20, 1
+   5              		.eabi_attribute 21, 1
+   6              		.eabi_attribute 23, 3
+   7              		.eabi_attribute 24, 1
+   8              		.eabi_attribute 25, 1
+   9              		.eabi_attribute 26, 1
+  10              		.eabi_attribute 30, 1
+  11              		.eabi_attribute 34, 1
+  12              		.eabi_attribute 18, 4
+  13              		.file	"main.c"
+  14              		.text
+  15              	.Ltext0:
+  16              		.cfi_sections	.debug_frame
+  17              		.file 1 "Core/Src/main.c"
+  18              		.section	.text.MX_GPIO_Init,"ax",%progbits
+  19              		.align	1
+  20              		.syntax unified
+  21              		.thumb
+  22              		.thumb_func
+  24              	MX_GPIO_Init:
+  25              	.LFB74:
+   1:Core/Src/main.c **** /* BSM316 Gömülü Sistemler - Ödev 3
+   2:Core/Src/main.c ****  * STM32F103C8T6 (Blue Pill)
+   3:Core/Src/main.c ****  * PC13 = Built-in LED (Active LOW)
+   4:Core/Src/main.c ****  * PA0  = Button (Pull-up, aktif LOW)
+   5:Core/Src/main.c ****  * PA1  = GPIO Output, lojik 0 (sabit)
+   6:Core/Src/main.c ****  */
+   7:Core/Src/main.c **** 
+   8:Core/Src/main.c **** #include "main.h"
+   9:Core/Src/main.c **** 
+  10:Core/Src/main.c **** /* Flash: son sayfa (sayfa 63) = 0x0800FC00 */
+  11:Core/Src/main.c **** #define FLASH_USER_PAGE_ADDR   ((uint32_t)0x0800FC00)
+  12:Core/Src/main.c **** 
+  13:Core/Src/main.c **** TIM_HandleTypeDef htim2;
+  14:Core/Src/main.c **** 
+  15:Core/Src/main.c **** volatile uint8_t  blink_count        = 4;
+  16:Core/Src/main.c **** volatile uint8_t  blink_done         = 0;
+  17:Core/Src/main.c **** volatile uint8_t  led_state          = 0;
+  18:Core/Src/main.c **** volatile uint32_t off_ticks          = 0;
+  19:Core/Src/main.c **** volatile uint8_t  in_off_phase       = 0;
+  20:Core/Src/main.c **** volatile uint8_t  btn_pressed        = 0;
+  21:Core/Src/main.c **** volatile uint32_t btn_hold_ticks     = 0;
+  22:Core/Src/main.c **** volatile uint8_t  factory_reset_done = 0;
+  23:Core/Src/main.c **** 
+  24:Core/Src/main.c **** void SystemClock_Config(void);
+  25:Core/Src/main.c **** static void MX_GPIO_Init(void);
+  26:Core/Src/main.c **** static void MX_TIM2_Init(void);
+  27:Core/Src/main.c **** void Flash_ErasePage(uint32_t page_addr);
+  28:Core/Src/main.c **** void Flash_WriteHalfWord(uint32_t addr, uint16_t data);
+  29:Core/Src/main.c **** uint16_t Flash_ReadHalfWord(uint32_t addr);
+  30:Core/Src/main.c **** void Save_BlinkCount(void);
+  31:Core/Src/main.c **** void Load_BlinkCount(void);
+  32:Core/Src/main.c **** 
+  33:Core/Src/main.c **** int main(void)
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 2
+
+
+  34:Core/Src/main.c **** {
+  35:Core/Src/main.c ****     HAL_Init();
+  36:Core/Src/main.c ****     SystemClock_Config();
+  37:Core/Src/main.c ****     MX_GPIO_Init();
+  38:Core/Src/main.c ****     MX_TIM2_Init();
+  39:Core/Src/main.c ****     Load_BlinkCount();
+  40:Core/Src/main.c ****     HAL_TIM_Base_Start_IT(&htim2);
+  41:Core/Src/main.c **** 
+  42:Core/Src/main.c ****     while (1)
+  43:Core/Src/main.c ****     {
+  44:Core/Src/main.c ****         uint8_t btn_now = (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_RESET) ? 1 : 0;
+  45:Core/Src/main.c **** 
+  46:Core/Src/main.c ****         if (btn_now)
+  47:Core/Src/main.c ****         {
+  48:Core/Src/main.c ****             if (!btn_pressed)
+  49:Core/Src/main.c ****             {
+  50:Core/Src/main.c ****                 btn_pressed = 1;
+  51:Core/Src/main.c ****                 btn_hold_ticks = 0;
+  52:Core/Src/main.c ****                 factory_reset_done = 0;
+  53:Core/Src/main.c ****             }
+  54:Core/Src/main.c ****         }
+  55:Core/Src/main.c ****         else
+  56:Core/Src/main.c ****         {
+  57:Core/Src/main.c ****             if (btn_pressed)
+  58:Core/Src/main.c ****             {
+  59:Core/Src/main.c ****                 btn_pressed = 0;
+  60:Core/Src/main.c ****                 if (!factory_reset_done)
+  61:Core/Src/main.c ****                 {
+  62:Core/Src/main.c ****                     if (blink_count < 7)
+  63:Core/Src/main.c ****                         blink_count++;
+  64:Core/Src/main.c ****                     else
+  65:Core/Src/main.c ****                         blink_count = 4;
+  66:Core/Src/main.c **** 
+  67:Core/Src/main.c ****                     blink_done   = 0;
+  68:Core/Src/main.c ****                     in_off_phase = 0;
+  69:Core/Src/main.c ****                     off_ticks    = 0;
+  70:Core/Src/main.c ****                     led_state    = 0;
+  71:Core/Src/main.c ****                     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+  72:Core/Src/main.c ****                     Save_BlinkCount();
+  73:Core/Src/main.c ****                 }
+  74:Core/Src/main.c ****                 factory_reset_done = 0;
+  75:Core/Src/main.c ****             }
+  76:Core/Src/main.c ****         }
+  77:Core/Src/main.c **** 
+  78:Core/Src/main.c ****         HAL_Delay(20);
+  79:Core/Src/main.c ****     }
+  80:Core/Src/main.c **** }
+  81:Core/Src/main.c **** 
+  82:Core/Src/main.c **** void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+  83:Core/Src/main.c **** {
+  84:Core/Src/main.c ****     if (htim->Instance != TIM2) return;
+  85:Core/Src/main.c **** 
+  86:Core/Src/main.c ****     if (btn_pressed)
+  87:Core/Src/main.c ****     {
+  88:Core/Src/main.c ****         btn_hold_ticks++;
+  89:Core/Src/main.c ****         if (btn_hold_ticks >= 3 && !factory_reset_done)
+  90:Core/Src/main.c ****         {
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 3
+
+
+  91:Core/Src/main.c ****             factory_reset_done = 1;
+  92:Core/Src/main.c ****             blink_count  = 4;
+  93:Core/Src/main.c ****             blink_done   = 0;
+  94:Core/Src/main.c ****             in_off_phase = 0;
+  95:Core/Src/main.c ****             off_ticks    = 0;
+  96:Core/Src/main.c ****             led_state    = 0;
+  97:Core/Src/main.c ****             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+  98:Core/Src/main.c ****             Save_BlinkCount();
+  99:Core/Src/main.c ****         }
+ 100:Core/Src/main.c ****     }
+ 101:Core/Src/main.c **** 
+ 102:Core/Src/main.c ****     if (in_off_phase)
+ 103:Core/Src/main.c ****     {
+ 104:Core/Src/main.c ****         off_ticks++;
+ 105:Core/Src/main.c ****         if (off_ticks >= 5)
+ 106:Core/Src/main.c ****         {
+ 107:Core/Src/main.c ****             in_off_phase = 0;
+ 108:Core/Src/main.c ****             off_ticks    = 0;
+ 109:Core/Src/main.c ****             blink_done   = 0;
+ 110:Core/Src/main.c ****         }
+ 111:Core/Src/main.c ****     }
+ 112:Core/Src/main.c ****     else
+ 113:Core/Src/main.c ****     {
+ 114:Core/Src/main.c ****         if (blink_done < blink_count)
+ 115:Core/Src/main.c ****         {
+ 116:Core/Src/main.c ****             if (!led_state)
+ 117:Core/Src/main.c ****             {
+ 118:Core/Src/main.c ****                 HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+ 119:Core/Src/main.c ****                 led_state = 1;
+ 120:Core/Src/main.c ****             }
+ 121:Core/Src/main.c ****             else
+ 122:Core/Src/main.c ****             {
+ 123:Core/Src/main.c ****                 HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+ 124:Core/Src/main.c ****                 led_state = 0;
+ 125:Core/Src/main.c ****                 blink_done++;
+ 126:Core/Src/main.c ****             }
+ 127:Core/Src/main.c ****         }
+ 128:Core/Src/main.c ****         else
+ 129:Core/Src/main.c ****         {
+ 130:Core/Src/main.c ****             in_off_phase = 1;
+ 131:Core/Src/main.c ****             off_ticks    = 0;
+ 132:Core/Src/main.c ****         }
+ 133:Core/Src/main.c ****     }
+ 134:Core/Src/main.c **** }
+ 135:Core/Src/main.c **** 
+ 136:Core/Src/main.c **** void Flash_ErasePage(uint32_t page_addr)
+ 137:Core/Src/main.c **** {
+ 138:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 139:Core/Src/main.c ****     FLASH_EraseInitTypeDef e = {0};
+ 140:Core/Src/main.c ****     uint32_t err = 0;
+ 141:Core/Src/main.c ****     e.TypeErase   = FLASH_TYPEERASE_PAGES;
+ 142:Core/Src/main.c ****     e.PageAddress = page_addr;
+ 143:Core/Src/main.c ****     e.NbPages     = 1;
+ 144:Core/Src/main.c ****     HAL_FLASHEx_Erase(&e, &err);
+ 145:Core/Src/main.c ****     HAL_FLASH_Lock();
+ 146:Core/Src/main.c **** }
+ 147:Core/Src/main.c **** 
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 4
+
+
+ 148:Core/Src/main.c **** void Flash_WriteHalfWord(uint32_t addr, uint16_t data)
+ 149:Core/Src/main.c **** {
+ 150:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 151:Core/Src/main.c ****     HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, addr, (uint64_t)data);
+ 152:Core/Src/main.c ****     HAL_FLASH_Lock();
+ 153:Core/Src/main.c **** }
+ 154:Core/Src/main.c **** 
+ 155:Core/Src/main.c **** uint16_t Flash_ReadHalfWord(uint32_t addr)
+ 156:Core/Src/main.c **** {
+ 157:Core/Src/main.c ****     return *(__IO uint16_t *)addr;
+ 158:Core/Src/main.c **** }
+ 159:Core/Src/main.c **** 
+ 160:Core/Src/main.c **** void Save_BlinkCount(void)
+ 161:Core/Src/main.c **** {
+ 162:Core/Src/main.c ****     Flash_ErasePage(FLASH_USER_PAGE_ADDR);
+ 163:Core/Src/main.c ****     Flash_WriteHalfWord(FLASH_USER_PAGE_ADDR, (uint16_t)blink_count);
+ 164:Core/Src/main.c **** }
+ 165:Core/Src/main.c **** 
+ 166:Core/Src/main.c **** void Load_BlinkCount(void)
+ 167:Core/Src/main.c **** {
+ 168:Core/Src/main.c ****     uint16_t val = Flash_ReadHalfWord(FLASH_USER_PAGE_ADDR);
+ 169:Core/Src/main.c ****     if (val > 7)
+ 170:Core/Src/main.c ****     {
+ 171:Core/Src/main.c ****         blink_count = 4;
+ 172:Core/Src/main.c ****         Save_BlinkCount();
+ 173:Core/Src/main.c ****     }
+ 174:Core/Src/main.c ****     else
+ 175:Core/Src/main.c ****     {
+ 176:Core/Src/main.c ****         blink_count = (uint8_t)val;
+ 177:Core/Src/main.c ****     }
+ 178:Core/Src/main.c **** }
+ 179:Core/Src/main.c **** 
+ 180:Core/Src/main.c **** void SystemClock_Config(void)
+ 181:Core/Src/main.c **** {
+ 182:Core/Src/main.c ****     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+ 183:Core/Src/main.c ****     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+ 184:Core/Src/main.c **** 
+ 185:Core/Src/main.c ****     RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+ 186:Core/Src/main.c ****     RCC_OscInitStruct.HSEState       = RCC_HSE_ON;
+ 187:Core/Src/main.c ****     RCC_OscInitStruct.HSEPredivValue = RCC_HSE_PREDIV_DIV1;
+ 188:Core/Src/main.c ****     RCC_OscInitStruct.HSIState       = RCC_HSI_ON;
+ 189:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLState   = RCC_PLL_ON;
+ 190:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
+ 191:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLMUL     = RCC_PLL_MUL9;
+ 192:Core/Src/main.c ****     HAL_RCC_OscConfig(&RCC_OscInitStruct);
+ 193:Core/Src/main.c **** 
+ 194:Core/Src/main.c ****     RCC_ClkInitStruct.ClockType      = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK
+ 195:Core/Src/main.c ****                                      | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+ 196:Core/Src/main.c ****     RCC_ClkInitStruct.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
+ 197:Core/Src/main.c ****     RCC_ClkInitStruct.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+ 198:Core/Src/main.c ****     RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
+ 199:Core/Src/main.c ****     RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+ 200:Core/Src/main.c ****     HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2);
+ 201:Core/Src/main.c **** }
+ 202:Core/Src/main.c **** 
+ 203:Core/Src/main.c **** static void MX_TIM2_Init(void)
+ 204:Core/Src/main.c **** {
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 5
+
+
+ 205:Core/Src/main.c ****     __HAL_RCC_TIM2_CLK_ENABLE();
+ 206:Core/Src/main.c **** 
+ 207:Core/Src/main.c ****     htim2.Instance               = TIM2;
+ 208:Core/Src/main.c ****     htim2.Init.Prescaler         = 7199;
+ 209:Core/Src/main.c ****     htim2.Init.CounterMode       = TIM_COUNTERMODE_UP;
+ 210:Core/Src/main.c ****     htim2.Init.Period            = 9999;
+ 211:Core/Src/main.c ****     htim2.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
+ 212:Core/Src/main.c ****     htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+ 213:Core/Src/main.c ****     HAL_TIM_Base_Init(&htim2);
+ 214:Core/Src/main.c **** 
+ 215:Core/Src/main.c ****     HAL_NVIC_SetPriority(TIM2_IRQn, 0, 0);
+ 216:Core/Src/main.c ****     HAL_NVIC_EnableIRQ(TIM2_IRQn);
+ 217:Core/Src/main.c **** }
+ 218:Core/Src/main.c **** 
+ 219:Core/Src/main.c **** static void MX_GPIO_Init(void)
+ 220:Core/Src/main.c **** {
+  26              		.loc 1 220 1 view -0
+  27              		.cfi_startproc
+  28              		@ args = 0, pretend = 0, frame = 24
+  29              		@ frame_needed = 0, uses_anonymous_args = 0
+  30 0000 2DE9F041 		push	{r4, r5, r6, r7, r8, lr}
+  31              	.LCFI0:
+  32              		.cfi_def_cfa_offset 24
+  33              		.cfi_offset 4, -24
+  34              		.cfi_offset 5, -20
+  35              		.cfi_offset 6, -16
+  36              		.cfi_offset 7, -12
+  37              		.cfi_offset 8, -8
+  38              		.cfi_offset 14, -4
+  39 0004 86B0     		sub	sp, sp, #24
+  40              	.LCFI1:
+  41              		.cfi_def_cfa_offset 48
+ 221:Core/Src/main.c ****     GPIO_InitTypeDef GPIO_InitStruct = {0};
+  42              		.loc 1 221 5 view .LVU1
+  43              		.loc 1 221 22 is_stmt 0 view .LVU2
+  44 0006 02AD     		add	r5, sp, #8
+  45 0008 0024     		movs	r4, #0
+  46 000a 0294     		str	r4, [sp, #8]
+  47 000c 0394     		str	r4, [sp, #12]
+  48 000e 0494     		str	r4, [sp, #16]
+  49 0010 0594     		str	r4, [sp, #20]
+ 222:Core/Src/main.c **** 
+ 223:Core/Src/main.c ****     __HAL_RCC_GPIOA_CLK_ENABLE();
+  50              		.loc 1 223 5 is_stmt 1 view .LVU3
+  51              	.LBB4:
+  52              		.loc 1 223 5 view .LVU4
+  53              		.loc 1 223 5 view .LVU5
+  54 0012 204B     		ldr	r3, .L3
+  55 0014 9A69     		ldr	r2, [r3, #24]
+  56 0016 42F00402 		orr	r2, r2, #4
+  57 001a 9A61     		str	r2, [r3, #24]
+  58              		.loc 1 223 5 view .LVU6
+  59 001c 9A69     		ldr	r2, [r3, #24]
+  60 001e 02F00402 		and	r2, r2, #4
+  61 0022 0092     		str	r2, [sp]
+  62              		.loc 1 223 5 view .LVU7
+  63 0024 009A     		ldr	r2, [sp]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 6
+
+
+  64              	.LBE4:
+  65              		.loc 1 223 5 view .LVU8
+ 224:Core/Src/main.c ****     __HAL_RCC_GPIOC_CLK_ENABLE();
+  66              		.loc 1 224 5 view .LVU9
+  67              	.LBB5:
+  68              		.loc 1 224 5 view .LVU10
+  69              		.loc 1 224 5 view .LVU11
+  70 0026 9A69     		ldr	r2, [r3, #24]
+  71 0028 42F01002 		orr	r2, r2, #16
+  72 002c 9A61     		str	r2, [r3, #24]
+  73              		.loc 1 224 5 view .LVU12
+  74 002e 9B69     		ldr	r3, [r3, #24]
+  75 0030 03F01003 		and	r3, r3, #16
+  76 0034 0193     		str	r3, [sp, #4]
+  77              		.loc 1 224 5 view .LVU13
+  78 0036 019B     		ldr	r3, [sp, #4]
+  79              	.LBE5:
+  80              		.loc 1 224 5 view .LVU14
+ 225:Core/Src/main.c **** 
+ 226:Core/Src/main.c ****     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+  81              		.loc 1 226 5 view .LVU15
+  82 0038 DFF85C80 		ldr	r8, .L3+4
+  83 003c 0122     		movs	r2, #1
+  84 003e 4FF40051 		mov	r1, #8192
+  85 0042 4046     		mov	r0, r8
+  86 0044 FFF7FEFF 		bl	HAL_GPIO_WritePin
+  87              	.LVL0:
+ 227:Core/Src/main.c ****     GPIO_InitStruct.Pin   = GPIO_PIN_13;
+  88              		.loc 1 227 5 view .LVU16
+  89              		.loc 1 227 27 is_stmt 0 view .LVU17
+  90 0048 4FF40053 		mov	r3, #8192
+  91 004c 0293     		str	r3, [sp, #8]
+ 228:Core/Src/main.c ****     GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
+  92              		.loc 1 228 5 is_stmt 1 view .LVU18
+  93              		.loc 1 228 27 is_stmt 0 view .LVU19
+  94 004e 0127     		movs	r7, #1
+  95 0050 0397     		str	r7, [sp, #12]
+ 229:Core/Src/main.c ****     GPIO_InitStruct.Pull  = GPIO_NOPULL;
+  96              		.loc 1 229 5 is_stmt 1 view .LVU20
+  97              		.loc 1 229 27 is_stmt 0 view .LVU21
+  98 0052 0494     		str	r4, [sp, #16]
+ 230:Core/Src/main.c ****     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  99              		.loc 1 230 5 is_stmt 1 view .LVU22
+ 100              		.loc 1 230 27 is_stmt 0 view .LVU23
+ 101 0054 0226     		movs	r6, #2
+ 102 0056 0596     		str	r6, [sp, #20]
+ 231:Core/Src/main.c ****     HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+ 103              		.loc 1 231 5 is_stmt 1 view .LVU24
+ 104 0058 2946     		mov	r1, r5
+ 105 005a 4046     		mov	r0, r8
+ 106 005c FFF7FEFF 		bl	HAL_GPIO_Init
+ 107              	.LVL1:
+ 232:Core/Src/main.c **** 
+ 233:Core/Src/main.c ****     GPIO_InitStruct.Pin  = GPIO_PIN_0;
+ 108              		.loc 1 233 5 view .LVU25
+ 109              		.loc 1 233 26 is_stmt 0 view .LVU26
+ 110 0060 0297     		str	r7, [sp, #8]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 7
+
+
+ 234:Core/Src/main.c ****     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+ 111              		.loc 1 234 5 is_stmt 1 view .LVU27
+ 112              		.loc 1 234 26 is_stmt 0 view .LVU28
+ 113 0062 0394     		str	r4, [sp, #12]
+ 235:Core/Src/main.c ****     GPIO_InitStruct.Pull = GPIO_PULLUP;
+ 114              		.loc 1 235 5 is_stmt 1 view .LVU29
+ 115              		.loc 1 235 26 is_stmt 0 view .LVU30
+ 116 0064 0497     		str	r7, [sp, #16]
+ 236:Core/Src/main.c ****     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+ 117              		.loc 1 236 5 is_stmt 1 view .LVU31
+ 118 0066 A8F50068 		sub	r8, r8, #2048
+ 119 006a 2946     		mov	r1, r5
+ 120 006c 4046     		mov	r0, r8
+ 121 006e FFF7FEFF 		bl	HAL_GPIO_Init
+ 122              	.LVL2:
+ 237:Core/Src/main.c **** 
+ 238:Core/Src/main.c ****     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET);
+ 123              		.loc 1 238 5 view .LVU32
+ 124 0072 2246     		mov	r2, r4
+ 125 0074 3146     		mov	r1, r6
+ 126 0076 4046     		mov	r0, r8
+ 127 0078 FFF7FEFF 		bl	HAL_GPIO_WritePin
+ 128              	.LVL3:
+ 239:Core/Src/main.c ****     GPIO_InitStruct.Pin   = GPIO_PIN_1;
+ 129              		.loc 1 239 5 view .LVU33
+ 130              		.loc 1 239 27 is_stmt 0 view .LVU34
+ 131 007c 0296     		str	r6, [sp, #8]
+ 240:Core/Src/main.c ****     GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
+ 132              		.loc 1 240 5 is_stmt 1 view .LVU35
+ 133              		.loc 1 240 27 is_stmt 0 view .LVU36
+ 134 007e 0397     		str	r7, [sp, #12]
+ 241:Core/Src/main.c ****     GPIO_InitStruct.Pull  = GPIO_NOPULL;
+ 135              		.loc 1 241 5 is_stmt 1 view .LVU37
+ 136              		.loc 1 241 27 is_stmt 0 view .LVU38
+ 137 0080 0494     		str	r4, [sp, #16]
+ 242:Core/Src/main.c ****     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+ 138              		.loc 1 242 5 is_stmt 1 view .LVU39
+ 139              		.loc 1 242 27 is_stmt 0 view .LVU40
+ 140 0082 0596     		str	r6, [sp, #20]
+ 243:Core/Src/main.c ****     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+ 141              		.loc 1 243 5 is_stmt 1 view .LVU41
+ 142 0084 2946     		mov	r1, r5
+ 143 0086 4046     		mov	r0, r8
+ 144 0088 FFF7FEFF 		bl	HAL_GPIO_Init
+ 145              	.LVL4:
+ 244:Core/Src/main.c **** }
+ 146              		.loc 1 244 1 is_stmt 0 view .LVU42
+ 147 008c 06B0     		add	sp, sp, #24
+ 148              	.LCFI2:
+ 149              		.cfi_def_cfa_offset 24
+ 150              		@ sp needed
+ 151 008e BDE8F081 		pop	{r4, r5, r6, r7, r8, pc}
+ 152              	.L4:
+ 153 0092 00BF     		.align	2
+ 154              	.L3:
+ 155 0094 00100240 		.word	1073876992
+ 156 0098 00100140 		.word	1073811456
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 8
+
+
+ 157              		.cfi_endproc
+ 158              	.LFE74:
+ 160              		.section	.text.MX_TIM2_Init,"ax",%progbits
+ 161              		.align	1
+ 162              		.syntax unified
+ 163              		.thumb
+ 164              		.thumb_func
+ 166              	MX_TIM2_Init:
+ 167              	.LFB73:
+ 204:Core/Src/main.c ****     __HAL_RCC_TIM2_CLK_ENABLE();
+ 168              		.loc 1 204 1 is_stmt 1 view -0
+ 169              		.cfi_startproc
+ 170              		@ args = 0, pretend = 0, frame = 8
+ 171              		@ frame_needed = 0, uses_anonymous_args = 0
+ 172 0000 10B5     		push	{r4, lr}
+ 173              	.LCFI3:
+ 174              		.cfi_def_cfa_offset 8
+ 175              		.cfi_offset 4, -8
+ 176              		.cfi_offset 14, -4
+ 177 0002 82B0     		sub	sp, sp, #8
+ 178              	.LCFI4:
+ 179              		.cfi_def_cfa_offset 16
+ 205:Core/Src/main.c **** 
+ 180              		.loc 1 205 5 view .LVU44
+ 181              	.LBB6:
+ 205:Core/Src/main.c **** 
+ 182              		.loc 1 205 5 view .LVU45
+ 205:Core/Src/main.c **** 
+ 183              		.loc 1 205 5 view .LVU46
+ 184 0004 124B     		ldr	r3, .L7
+ 185 0006 DA69     		ldr	r2, [r3, #28]
+ 186 0008 42F00102 		orr	r2, r2, #1
+ 187 000c DA61     		str	r2, [r3, #28]
+ 205:Core/Src/main.c **** 
+ 188              		.loc 1 205 5 view .LVU47
+ 189 000e DB69     		ldr	r3, [r3, #28]
+ 190 0010 03F00103 		and	r3, r3, #1
+ 191 0014 0193     		str	r3, [sp, #4]
+ 205:Core/Src/main.c **** 
+ 192              		.loc 1 205 5 view .LVU48
+ 193 0016 019B     		ldr	r3, [sp, #4]
+ 194              	.LBE6:
+ 205:Core/Src/main.c **** 
+ 195              		.loc 1 205 5 view .LVU49
+ 207:Core/Src/main.c ****     htim2.Init.Prescaler         = 7199;
+ 196              		.loc 1 207 5 view .LVU50
+ 207:Core/Src/main.c ****     htim2.Init.Prescaler         = 7199;
+ 197              		.loc 1 207 34 is_stmt 0 view .LVU51
+ 198 0018 0E48     		ldr	r0, .L7+4
+ 199 001a 4FF08043 		mov	r3, #1073741824
+ 200 001e 0360     		str	r3, [r0]
+ 208:Core/Src/main.c ****     htim2.Init.CounterMode       = TIM_COUNTERMODE_UP;
+ 201              		.loc 1 208 5 is_stmt 1 view .LVU52
+ 208:Core/Src/main.c ****     htim2.Init.CounterMode       = TIM_COUNTERMODE_UP;
+ 202              		.loc 1 208 34 is_stmt 0 view .LVU53
+ 203 0020 41F61F43 		movw	r3, #7199
+ 204 0024 4360     		str	r3, [r0, #4]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 9
+
+
+ 209:Core/Src/main.c ****     htim2.Init.Period            = 9999;
+ 205              		.loc 1 209 5 is_stmt 1 view .LVU54
+ 209:Core/Src/main.c ****     htim2.Init.Period            = 9999;
+ 206              		.loc 1 209 34 is_stmt 0 view .LVU55
+ 207 0026 0024     		movs	r4, #0
+ 208 0028 8460     		str	r4, [r0, #8]
+ 210:Core/Src/main.c ****     htim2.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
+ 209              		.loc 1 210 5 is_stmt 1 view .LVU56
+ 210:Core/Src/main.c ****     htim2.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
+ 210              		.loc 1 210 34 is_stmt 0 view .LVU57
+ 211 002a 42F20F73 		movw	r3, #9999
+ 212 002e C360     		str	r3, [r0, #12]
+ 211:Core/Src/main.c ****     htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+ 213              		.loc 1 211 5 is_stmt 1 view .LVU58
+ 211:Core/Src/main.c ****     htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+ 214              		.loc 1 211 34 is_stmt 0 view .LVU59
+ 215 0030 0461     		str	r4, [r0, #16]
+ 212:Core/Src/main.c ****     HAL_TIM_Base_Init(&htim2);
+ 216              		.loc 1 212 5 is_stmt 1 view .LVU60
+ 212:Core/Src/main.c ****     HAL_TIM_Base_Init(&htim2);
+ 217              		.loc 1 212 34 is_stmt 0 view .LVU61
+ 218 0032 8023     		movs	r3, #128
+ 219 0034 8361     		str	r3, [r0, #24]
+ 213:Core/Src/main.c **** 
+ 220              		.loc 1 213 5 is_stmt 1 view .LVU62
+ 221 0036 FFF7FEFF 		bl	HAL_TIM_Base_Init
+ 222              	.LVL5:
+ 215:Core/Src/main.c ****     HAL_NVIC_EnableIRQ(TIM2_IRQn);
+ 223              		.loc 1 215 5 view .LVU63
+ 224 003a 2246     		mov	r2, r4
+ 225 003c 2146     		mov	r1, r4
+ 226 003e 1C20     		movs	r0, #28
+ 227 0040 FFF7FEFF 		bl	HAL_NVIC_SetPriority
+ 228              	.LVL6:
+ 216:Core/Src/main.c **** }
+ 229              		.loc 1 216 5 view .LVU64
+ 230 0044 1C20     		movs	r0, #28
+ 231 0046 FFF7FEFF 		bl	HAL_NVIC_EnableIRQ
+ 232              	.LVL7:
+ 217:Core/Src/main.c **** 
+ 233              		.loc 1 217 1 is_stmt 0 view .LVU65
+ 234 004a 02B0     		add	sp, sp, #8
+ 235              	.LCFI5:
+ 236              		.cfi_def_cfa_offset 8
+ 237              		@ sp needed
+ 238 004c 10BD     		pop	{r4, pc}
+ 239              	.L8:
+ 240 004e 00BF     		.align	2
+ 241              	.L7:
+ 242 0050 00100240 		.word	1073876992
+ 243 0054 00000000 		.word	htim2
+ 244              		.cfi_endproc
+ 245              	.LFE73:
+ 247              		.section	.text.Flash_ErasePage,"ax",%progbits
+ 248              		.align	1
+ 249              		.global	Flash_ErasePage
+ 250              		.syntax unified
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 10
+
+
+ 251              		.thumb
+ 252              		.thumb_func
+ 254              	Flash_ErasePage:
+ 255              	.LVL8:
+ 256              	.LFB67:
+ 137:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 257              		.loc 1 137 1 is_stmt 1 view -0
+ 258              		.cfi_startproc
+ 259              		@ args = 0, pretend = 0, frame = 24
+ 260              		@ frame_needed = 0, uses_anonymous_args = 0
+ 137:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 261              		.loc 1 137 1 is_stmt 0 view .LVU67
+ 262 0000 10B5     		push	{r4, lr}
+ 263              	.LCFI6:
+ 264              		.cfi_def_cfa_offset 8
+ 265              		.cfi_offset 4, -8
+ 266              		.cfi_offset 14, -4
+ 267 0002 86B0     		sub	sp, sp, #24
+ 268              	.LCFI7:
+ 269              		.cfi_def_cfa_offset 32
+ 270 0004 0446     		mov	r4, r0
+ 138:Core/Src/main.c ****     FLASH_EraseInitTypeDef e = {0};
+ 271              		.loc 1 138 5 is_stmt 1 view .LVU68
+ 272 0006 FFF7FEFF 		bl	HAL_FLASH_Unlock
+ 273              	.LVL9:
+ 139:Core/Src/main.c ****     uint32_t err = 0;
+ 274              		.loc 1 139 5 view .LVU69
+ 139:Core/Src/main.c ****     uint32_t err = 0;
+ 275              		.loc 1 139 28 is_stmt 0 view .LVU70
+ 276 000a 02A8     		add	r0, sp, #8
+ 277 000c 0023     		movs	r3, #0
+ 278 000e 0293     		str	r3, [sp, #8]
+ 279 0010 4360     		str	r3, [r0, #4]
+ 280 0012 8360     		str	r3, [r0, #8]
+ 281 0014 C360     		str	r3, [r0, #12]
+ 140:Core/Src/main.c ****     e.TypeErase   = FLASH_TYPEERASE_PAGES;
+ 282              		.loc 1 140 5 is_stmt 1 view .LVU71
+ 140:Core/Src/main.c ****     e.TypeErase   = FLASH_TYPEERASE_PAGES;
+ 283              		.loc 1 140 14 is_stmt 0 view .LVU72
+ 284 0016 0193     		str	r3, [sp, #4]
+ 141:Core/Src/main.c ****     e.PageAddress = page_addr;
+ 285              		.loc 1 141 5 is_stmt 1 view .LVU73
+ 142:Core/Src/main.c ****     e.NbPages     = 1;
+ 286              		.loc 1 142 5 view .LVU74
+ 142:Core/Src/main.c ****     e.NbPages     = 1;
+ 287              		.loc 1 142 19 is_stmt 0 view .LVU75
+ 288 0018 0494     		str	r4, [sp, #16]
+ 143:Core/Src/main.c ****     HAL_FLASHEx_Erase(&e, &err);
+ 289              		.loc 1 143 5 is_stmt 1 view .LVU76
+ 143:Core/Src/main.c ****     HAL_FLASHEx_Erase(&e, &err);
+ 290              		.loc 1 143 19 is_stmt 0 view .LVU77
+ 291 001a 0123     		movs	r3, #1
+ 292 001c 0593     		str	r3, [sp, #20]
+ 144:Core/Src/main.c ****     HAL_FLASH_Lock();
+ 293              		.loc 1 144 5 is_stmt 1 view .LVU78
+ 294 001e 01A9     		add	r1, sp, #4
+ 295 0020 FFF7FEFF 		bl	HAL_FLASHEx_Erase
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 11
+
+
+ 296              	.LVL10:
+ 145:Core/Src/main.c **** }
+ 297              		.loc 1 145 5 view .LVU79
+ 298 0024 FFF7FEFF 		bl	HAL_FLASH_Lock
+ 299              	.LVL11:
+ 146:Core/Src/main.c **** 
+ 300              		.loc 1 146 1 is_stmt 0 view .LVU80
+ 301 0028 06B0     		add	sp, sp, #24
+ 302              	.LCFI8:
+ 303              		.cfi_def_cfa_offset 8
+ 304              		@ sp needed
+ 305 002a 10BD     		pop	{r4, pc}
+ 146:Core/Src/main.c **** 
+ 306              		.loc 1 146 1 view .LVU81
+ 307              		.cfi_endproc
+ 308              	.LFE67:
+ 310              		.section	.text.Flash_WriteHalfWord,"ax",%progbits
+ 311              		.align	1
+ 312              		.global	Flash_WriteHalfWord
+ 313              		.syntax unified
+ 314              		.thumb
+ 315              		.thumb_func
+ 317              	Flash_WriteHalfWord:
+ 318              	.LVL12:
+ 319              	.LFB68:
+ 149:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 320              		.loc 1 149 1 is_stmt 1 view -0
+ 321              		.cfi_startproc
+ 322              		@ args = 0, pretend = 0, frame = 0
+ 323              		@ frame_needed = 0, uses_anonymous_args = 0
+ 149:Core/Src/main.c ****     HAL_FLASH_Unlock();
+ 324              		.loc 1 149 1 is_stmt 0 view .LVU83
+ 325 0000 38B5     		push	{r3, r4, r5, lr}
+ 326              	.LCFI9:
+ 327              		.cfi_def_cfa_offset 16
+ 328              		.cfi_offset 3, -16
+ 329              		.cfi_offset 4, -12
+ 330              		.cfi_offset 5, -8
+ 331              		.cfi_offset 14, -4
+ 332 0002 0446     		mov	r4, r0
+ 333 0004 0D46     		mov	r5, r1
+ 150:Core/Src/main.c ****     HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, addr, (uint64_t)data);
+ 334              		.loc 1 150 5 is_stmt 1 view .LVU84
+ 335 0006 FFF7FEFF 		bl	HAL_FLASH_Unlock
+ 336              	.LVL13:
+ 151:Core/Src/main.c ****     HAL_FLASH_Lock();
+ 337              		.loc 1 151 5 view .LVU85
+ 338 000a 2A46     		mov	r2, r5
+ 339 000c 0023     		movs	r3, #0
+ 340 000e 2146     		mov	r1, r4
+ 341 0010 0120     		movs	r0, #1
+ 342 0012 FFF7FEFF 		bl	HAL_FLASH_Program
+ 343              	.LVL14:
+ 152:Core/Src/main.c **** }
+ 344              		.loc 1 152 5 view .LVU86
+ 345 0016 FFF7FEFF 		bl	HAL_FLASH_Lock
+ 346              	.LVL15:
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 12
+
+
+ 153:Core/Src/main.c **** 
+ 347              		.loc 1 153 1 is_stmt 0 view .LVU87
+ 348 001a 38BD     		pop	{r3, r4, r5, pc}
+ 153:Core/Src/main.c **** 
+ 349              		.loc 1 153 1 view .LVU88
+ 350              		.cfi_endproc
+ 351              	.LFE68:
+ 353              		.section	.text.Flash_ReadHalfWord,"ax",%progbits
+ 354              		.align	1
+ 355              		.global	Flash_ReadHalfWord
+ 356              		.syntax unified
+ 357              		.thumb
+ 358              		.thumb_func
+ 360              	Flash_ReadHalfWord:
+ 361              	.LVL16:
+ 362              	.LFB69:
+ 156:Core/Src/main.c ****     return *(__IO uint16_t *)addr;
+ 363              		.loc 1 156 1 is_stmt 1 view -0
+ 364              		.cfi_startproc
+ 365              		@ args = 0, pretend = 0, frame = 0
+ 366              		@ frame_needed = 0, uses_anonymous_args = 0
+ 367              		@ link register save eliminated.
+ 157:Core/Src/main.c **** }
+ 368              		.loc 1 157 5 view .LVU90
+ 157:Core/Src/main.c **** }
+ 369              		.loc 1 157 12 is_stmt 0 view .LVU91
+ 370 0000 0088     		ldrh	r0, [r0]
+ 371              	.LVL17:
+ 158:Core/Src/main.c **** 
+ 372              		.loc 1 158 1 view .LVU92
+ 373 0002 80B2     		uxth	r0, r0
+ 374 0004 7047     		bx	lr
+ 375              		.cfi_endproc
+ 376              	.LFE69:
+ 378              		.section	.text.Save_BlinkCount,"ax",%progbits
+ 379              		.align	1
+ 380              		.global	Save_BlinkCount
+ 381              		.syntax unified
+ 382              		.thumb
+ 383              		.thumb_func
+ 385              	Save_BlinkCount:
+ 386              	.LFB70:
+ 161:Core/Src/main.c ****     Flash_ErasePage(FLASH_USER_PAGE_ADDR);
+ 387              		.loc 1 161 1 is_stmt 1 view -0
+ 388              		.cfi_startproc
+ 389              		@ args = 0, pretend = 0, frame = 0
+ 390              		@ frame_needed = 0, uses_anonymous_args = 0
+ 391 0000 10B5     		push	{r4, lr}
+ 392              	.LCFI10:
+ 393              		.cfi_def_cfa_offset 8
+ 394              		.cfi_offset 4, -8
+ 395              		.cfi_offset 14, -4
+ 162:Core/Src/main.c ****     Flash_WriteHalfWord(FLASH_USER_PAGE_ADDR, (uint16_t)blink_count);
+ 396              		.loc 1 162 5 view .LVU94
+ 397 0002 054C     		ldr	r4, .L16
+ 398 0004 2046     		mov	r0, r4
+ 399 0006 FFF7FEFF 		bl	Flash_ErasePage
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 13
+
+
+ 400              	.LVL18:
+ 163:Core/Src/main.c **** }
+ 401              		.loc 1 163 5 view .LVU95
+ 402 000a 044B     		ldr	r3, .L16+4
+ 403 000c 1978     		ldrb	r1, [r3]	@ zero_extendqisi2
+ 404 000e 2046     		mov	r0, r4
+ 405 0010 FFF7FEFF 		bl	Flash_WriteHalfWord
+ 406              	.LVL19:
+ 164:Core/Src/main.c **** 
+ 407              		.loc 1 164 1 is_stmt 0 view .LVU96
+ 408 0014 10BD     		pop	{r4, pc}
+ 409              	.L17:
+ 410 0016 00BF     		.align	2
+ 411              	.L16:
+ 412 0018 00FC0008 		.word	134282240
+ 413 001c 00000000 		.word	blink_count
+ 414              		.cfi_endproc
+ 415              	.LFE70:
+ 417              		.section	.text.HAL_TIM_PeriodElapsedCallback,"ax",%progbits
+ 418              		.align	1
+ 419              		.global	HAL_TIM_PeriodElapsedCallback
+ 420              		.syntax unified
+ 421              		.thumb
+ 422              		.thumb_func
+ 424              	HAL_TIM_PeriodElapsedCallback:
+ 425              	.LVL20:
+ 426              	.LFB66:
+  83:Core/Src/main.c ****     if (htim->Instance != TIM2) return;
+ 427              		.loc 1 83 1 is_stmt 1 view -0
+ 428              		.cfi_startproc
+ 429              		@ args = 0, pretend = 0, frame = 0
+ 430              		@ frame_needed = 0, uses_anonymous_args = 0
+  83:Core/Src/main.c ****     if (htim->Instance != TIM2) return;
+ 431              		.loc 1 83 1 is_stmt 0 view .LVU98
+ 432 0000 08B5     		push	{r3, lr}
+ 433              	.LCFI11:
+ 434              		.cfi_def_cfa_offset 8
+ 435              		.cfi_offset 3, -8
+ 436              		.cfi_offset 14, -4
+  84:Core/Src/main.c **** 
+ 437              		.loc 1 84 5 is_stmt 1 view .LVU99
+  84:Core/Src/main.c **** 
+ 438              		.loc 1 84 13 is_stmt 0 view .LVU100
+ 439 0002 0368     		ldr	r3, [r0]
+  84:Core/Src/main.c **** 
+ 440              		.loc 1 84 8 view .LVU101
+ 441 0004 B3F1804F 		cmp	r3, #1073741824
+ 442 0008 00D0     		beq	.L25
+ 443              	.LVL21:
+ 444              	.L18:
+ 134:Core/Src/main.c **** 
+ 445              		.loc 1 134 1 view .LVU102
+ 446 000a 08BD     		pop	{r3, pc}
+ 447              	.LVL22:
+ 448              	.L25:
+  86:Core/Src/main.c ****     {
+ 449              		.loc 1 86 5 is_stmt 1 view .LVU103
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 14
+
+
+  86:Core/Src/main.c ****     {
+ 450              		.loc 1 86 9 is_stmt 0 view .LVU104
+ 451 000c 2F4B     		ldr	r3, .L27
+ 452 000e 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  86:Core/Src/main.c ****     {
+ 453              		.loc 1 86 8 view .LVU105
+ 454 0010 4BB1     		cbz	r3, .L20
+  88:Core/Src/main.c ****         if (btn_hold_ticks >= 3 && !factory_reset_done)
+ 455              		.loc 1 88 9 is_stmt 1 view .LVU106
+  88:Core/Src/main.c ****         if (btn_hold_ticks >= 3 && !factory_reset_done)
+ 456              		.loc 1 88 23 is_stmt 0 view .LVU107
+ 457 0012 2F4B     		ldr	r3, .L27+4
+ 458 0014 1A68     		ldr	r2, [r3]
+ 459 0016 0132     		adds	r2, r2, #1
+ 460 0018 1A60     		str	r2, [r3]
+  89:Core/Src/main.c ****         {
+ 461              		.loc 1 89 9 is_stmt 1 view .LVU108
+  89:Core/Src/main.c ****         {
+ 462              		.loc 1 89 28 is_stmt 0 view .LVU109
+ 463 001a 1B68     		ldr	r3, [r3]
+  89:Core/Src/main.c ****         {
+ 464              		.loc 1 89 12 view .LVU110
+ 465 001c 022B     		cmp	r3, #2
+ 466 001e 02D9     		bls	.L20
+  89:Core/Src/main.c ****         {
+ 467              		.loc 1 89 36 discriminator 1 view .LVU111
+ 468 0020 2C4B     		ldr	r3, .L27+8
+ 469 0022 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  89:Core/Src/main.c ****         {
+ 470              		.loc 1 89 33 discriminator 1 view .LVU112
+ 471 0024 8BB1     		cbz	r3, .L26
+ 472              	.LVL23:
+ 473              	.L20:
+ 102:Core/Src/main.c ****     {
+ 474              		.loc 1 102 5 is_stmt 1 view .LVU113
+ 102:Core/Src/main.c ****     {
+ 475              		.loc 1 102 9 is_stmt 0 view .LVU114
+ 476 0026 2C4B     		ldr	r3, .L27+12
+ 477 0028 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 102:Core/Src/main.c ****     {
+ 478              		.loc 1 102 8 view .LVU115
+ 479 002a 2BB3     		cbz	r3, .L21
+ 104:Core/Src/main.c ****         if (off_ticks >= 5)
+ 480              		.loc 1 104 9 is_stmt 1 view .LVU116
+ 104:Core/Src/main.c ****         if (off_ticks >= 5)
+ 481              		.loc 1 104 18 is_stmt 0 view .LVU117
+ 482 002c 2B4B     		ldr	r3, .L27+16
+ 483 002e 1A68     		ldr	r2, [r3]
+ 484 0030 0132     		adds	r2, r2, #1
+ 485 0032 1A60     		str	r2, [r3]
+ 105:Core/Src/main.c ****         {
+ 486              		.loc 1 105 9 is_stmt 1 view .LVU118
+ 105:Core/Src/main.c ****         {
+ 487              		.loc 1 105 23 is_stmt 0 view .LVU119
+ 488 0034 1B68     		ldr	r3, [r3]
+ 105:Core/Src/main.c ****         {
+ 489              		.loc 1 105 12 view .LVU120
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 15
+
+
+ 490 0036 042B     		cmp	r3, #4
+ 491 0038 E7D9     		bls	.L18
+ 107:Core/Src/main.c ****             off_ticks    = 0;
+ 492              		.loc 1 107 13 is_stmt 1 view .LVU121
+ 107:Core/Src/main.c ****             off_ticks    = 0;
+ 493              		.loc 1 107 26 is_stmt 0 view .LVU122
+ 494 003a 0023     		movs	r3, #0
+ 495 003c 264A     		ldr	r2, .L27+12
+ 496 003e 1370     		strb	r3, [r2]
+ 108:Core/Src/main.c ****             blink_done   = 0;
+ 497              		.loc 1 108 13 is_stmt 1 view .LVU123
+ 108:Core/Src/main.c ****             blink_done   = 0;
+ 498              		.loc 1 108 26 is_stmt 0 view .LVU124
+ 499 0040 264A     		ldr	r2, .L27+16
+ 500 0042 1360     		str	r3, [r2]
+ 109:Core/Src/main.c ****         }
+ 501              		.loc 1 109 13 is_stmt 1 view .LVU125
+ 109:Core/Src/main.c ****         }
+ 502              		.loc 1 109 26 is_stmt 0 view .LVU126
+ 503 0044 264A     		ldr	r2, .L27+20
+ 504 0046 1370     		strb	r3, [r2]
+ 505 0048 DFE7     		b	.L18
+ 506              	.LVL24:
+ 507              	.L26:
+  91:Core/Src/main.c ****             blink_count  = 4;
+ 508              		.loc 1 91 13 is_stmt 1 view .LVU127
+  91:Core/Src/main.c ****             blink_count  = 4;
+ 509              		.loc 1 91 32 is_stmt 0 view .LVU128
+ 510 004a 0122     		movs	r2, #1
+ 511 004c 214B     		ldr	r3, .L27+8
+ 512 004e 1A70     		strb	r2, [r3]
+  92:Core/Src/main.c ****             blink_done   = 0;
+ 513              		.loc 1 92 13 is_stmt 1 view .LVU129
+  92:Core/Src/main.c ****             blink_done   = 0;
+ 514              		.loc 1 92 26 is_stmt 0 view .LVU130
+ 515 0050 244B     		ldr	r3, .L27+24
+ 516 0052 0421     		movs	r1, #4
+ 517 0054 1970     		strb	r1, [r3]
+  93:Core/Src/main.c ****             in_off_phase = 0;
+ 518              		.loc 1 93 13 is_stmt 1 view .LVU131
+  93:Core/Src/main.c ****             in_off_phase = 0;
+ 519              		.loc 1 93 26 is_stmt 0 view .LVU132
+ 520 0056 0023     		movs	r3, #0
+ 521 0058 2149     		ldr	r1, .L27+20
+ 522 005a 0B70     		strb	r3, [r1]
+  94:Core/Src/main.c ****             off_ticks    = 0;
+ 523              		.loc 1 94 13 is_stmt 1 view .LVU133
+  94:Core/Src/main.c ****             off_ticks    = 0;
+ 524              		.loc 1 94 26 is_stmt 0 view .LVU134
+ 525 005c 1E49     		ldr	r1, .L27+12
+ 526 005e 0B70     		strb	r3, [r1]
+  95:Core/Src/main.c ****             led_state    = 0;
+ 527              		.loc 1 95 13 is_stmt 1 view .LVU135
+  95:Core/Src/main.c ****             led_state    = 0;
+ 528              		.loc 1 95 26 is_stmt 0 view .LVU136
+ 529 0060 1E49     		ldr	r1, .L27+16
+ 530 0062 0B60     		str	r3, [r1]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 16
+
+
+  96:Core/Src/main.c ****             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+ 531              		.loc 1 96 13 is_stmt 1 view .LVU137
+  96:Core/Src/main.c ****             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+ 532              		.loc 1 96 26 is_stmt 0 view .LVU138
+ 533 0064 2049     		ldr	r1, .L27+28
+ 534 0066 0B70     		strb	r3, [r1]
+  97:Core/Src/main.c ****             Save_BlinkCount();
+ 535              		.loc 1 97 13 is_stmt 1 view .LVU139
+ 536 0068 4FF40051 		mov	r1, #8192
+ 537 006c 1F48     		ldr	r0, .L27+32
+ 538              	.LVL25:
+  97:Core/Src/main.c ****             Save_BlinkCount();
+ 539              		.loc 1 97 13 is_stmt 0 view .LVU140
+ 540 006e FFF7FEFF 		bl	HAL_GPIO_WritePin
+ 541              	.LVL26:
+  98:Core/Src/main.c ****         }
+ 542              		.loc 1 98 13 is_stmt 1 view .LVU141
+ 543 0072 FFF7FEFF 		bl	Save_BlinkCount
+ 544              	.LVL27:
+ 545 0076 D6E7     		b	.L20
+ 546              	.L21:
+ 114:Core/Src/main.c ****         {
+ 547              		.loc 1 114 9 view .LVU142
+ 114:Core/Src/main.c ****         {
+ 548              		.loc 1 114 24 is_stmt 0 view .LVU143
+ 549 0078 194B     		ldr	r3, .L27+20
+ 550 007a 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 551 007c 194A     		ldr	r2, .L27+24
+ 552 007e 1278     		ldrb	r2, [r2]	@ zero_extendqisi2
+ 114:Core/Src/main.c ****         {
+ 553              		.loc 1 114 12 view .LVU144
+ 554 0080 9A42     		cmp	r2, r3
+ 555 0082 1BD9     		bls	.L22
+ 116:Core/Src/main.c ****             {
+ 556              		.loc 1 116 13 is_stmt 1 view .LVU145
+ 116:Core/Src/main.c ****             {
+ 557              		.loc 1 116 17 is_stmt 0 view .LVU146
+ 558 0084 184B     		ldr	r3, .L27+28
+ 559 0086 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+ 116:Core/Src/main.c ****             {
+ 560              		.loc 1 116 16 view .LVU147
+ 561 0088 4BB9     		cbnz	r3, .L23
+ 118:Core/Src/main.c ****                 led_state = 1;
+ 562              		.loc 1 118 17 is_stmt 1 view .LVU148
+ 563 008a 0022     		movs	r2, #0
+ 564 008c 4FF40051 		mov	r1, #8192
+ 565 0090 1648     		ldr	r0, .L27+32
+ 566 0092 FFF7FEFF 		bl	HAL_GPIO_WritePin
+ 567              	.LVL28:
+ 119:Core/Src/main.c ****             }
+ 568              		.loc 1 119 17 view .LVU149
+ 119:Core/Src/main.c ****             }
+ 569              		.loc 1 119 27 is_stmt 0 view .LVU150
+ 570 0096 144B     		ldr	r3, .L27+28
+ 571 0098 0122     		movs	r2, #1
+ 572 009a 1A70     		strb	r2, [r3]
+ 573 009c B5E7     		b	.L18
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 17
+
+
+ 574              	.L23:
+ 123:Core/Src/main.c ****                 led_state = 0;
+ 575              		.loc 1 123 17 is_stmt 1 view .LVU151
+ 576 009e 0122     		movs	r2, #1
+ 577 00a0 4FF40051 		mov	r1, #8192
+ 578 00a4 1148     		ldr	r0, .L27+32
+ 579 00a6 FFF7FEFF 		bl	HAL_GPIO_WritePin
+ 580              	.LVL29:
+ 124:Core/Src/main.c ****                 blink_done++;
+ 581              		.loc 1 124 17 view .LVU152
+ 124:Core/Src/main.c ****                 blink_done++;
+ 582              		.loc 1 124 27 is_stmt 0 view .LVU153
+ 583 00aa 0F4B     		ldr	r3, .L27+28
+ 584 00ac 0022     		movs	r2, #0
+ 585 00ae 1A70     		strb	r2, [r3]
+ 125:Core/Src/main.c ****             }
+ 586              		.loc 1 125 17 is_stmt 1 view .LVU154
+ 125:Core/Src/main.c ****             }
+ 587              		.loc 1 125 27 is_stmt 0 view .LVU155
+ 588 00b0 0B4A     		ldr	r2, .L27+20
+ 589 00b2 1378     		ldrb	r3, [r2]	@ zero_extendqisi2
+ 590 00b4 0133     		adds	r3, r3, #1
+ 591 00b6 DBB2     		uxtb	r3, r3
+ 592 00b8 1370     		strb	r3, [r2]
+ 593 00ba A6E7     		b	.L18
+ 594              	.L22:
+ 130:Core/Src/main.c ****             off_ticks    = 0;
+ 595              		.loc 1 130 13 is_stmt 1 view .LVU156
+ 130:Core/Src/main.c ****             off_ticks    = 0;
+ 596              		.loc 1 130 26 is_stmt 0 view .LVU157
+ 597 00bc 064B     		ldr	r3, .L27+12
+ 598 00be 0122     		movs	r2, #1
+ 599 00c0 1A70     		strb	r2, [r3]
+ 131:Core/Src/main.c ****         }
+ 600              		.loc 1 131 13 is_stmt 1 view .LVU158
+ 131:Core/Src/main.c ****         }
+ 601              		.loc 1 131 26 is_stmt 0 view .LVU159
+ 602 00c2 064B     		ldr	r3, .L27+16
+ 603 00c4 0022     		movs	r2, #0
+ 604 00c6 1A60     		str	r2, [r3]
+ 605 00c8 9FE7     		b	.L18
+ 606              	.L28:
+ 607 00ca 00BF     		.align	2
+ 608              	.L27:
+ 609 00cc 00000000 		.word	btn_pressed
+ 610 00d0 00000000 		.word	btn_hold_ticks
+ 611 00d4 00000000 		.word	factory_reset_done
+ 612 00d8 00000000 		.word	in_off_phase
+ 613 00dc 00000000 		.word	off_ticks
+ 614 00e0 00000000 		.word	blink_done
+ 615 00e4 00000000 		.word	blink_count
+ 616 00e8 00000000 		.word	led_state
+ 617 00ec 00100140 		.word	1073811456
+ 618              		.cfi_endproc
+ 619              	.LFE66:
+ 621              		.section	.text.Load_BlinkCount,"ax",%progbits
+ 622              		.align	1
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 18
+
+
+ 623              		.global	Load_BlinkCount
+ 624              		.syntax unified
+ 625              		.thumb
+ 626              		.thumb_func
+ 628              	Load_BlinkCount:
+ 629              	.LFB71:
+ 167:Core/Src/main.c ****     uint16_t val = Flash_ReadHalfWord(FLASH_USER_PAGE_ADDR);
+ 630              		.loc 1 167 1 is_stmt 1 view -0
+ 631              		.cfi_startproc
+ 632              		@ args = 0, pretend = 0, frame = 0
+ 633              		@ frame_needed = 0, uses_anonymous_args = 0
+ 634 0000 08B5     		push	{r3, lr}
+ 635              	.LCFI12:
+ 636              		.cfi_def_cfa_offset 8
+ 637              		.cfi_offset 3, -8
+ 638              		.cfi_offset 14, -4
+ 168:Core/Src/main.c ****     if (val > 7)
+ 639              		.loc 1 168 5 view .LVU161
+ 168:Core/Src/main.c ****     if (val > 7)
+ 640              		.loc 1 168 20 is_stmt 0 view .LVU162
+ 641 0002 0748     		ldr	r0, .L34
+ 642 0004 FFF7FEFF 		bl	Flash_ReadHalfWord
+ 643              	.LVL30:
+ 169:Core/Src/main.c ****     {
+ 644              		.loc 1 169 5 is_stmt 1 view .LVU163
+ 169:Core/Src/main.c ****     {
+ 645              		.loc 1 169 8 is_stmt 0 view .LVU164
+ 646 0008 0728     		cmp	r0, #7
+ 647 000a 03D8     		bhi	.L33
+ 176:Core/Src/main.c ****     }
+ 648              		.loc 1 176 9 is_stmt 1 view .LVU165
+ 176:Core/Src/main.c ****     }
+ 649              		.loc 1 176 23 is_stmt 0 view .LVU166
+ 650 000c C0B2     		uxtb	r0, r0
+ 651              	.LVL31:
+ 176:Core/Src/main.c ****     }
+ 652              		.loc 1 176 21 view .LVU167
+ 653 000e 054B     		ldr	r3, .L34+4
+ 654 0010 1870     		strb	r0, [r3]
+ 655              	.L29:
+ 178:Core/Src/main.c **** 
+ 656              		.loc 1 178 1 view .LVU168
+ 657 0012 08BD     		pop	{r3, pc}
+ 658              	.LVL32:
+ 659              	.L33:
+ 171:Core/Src/main.c ****         Save_BlinkCount();
+ 660              		.loc 1 171 9 is_stmt 1 view .LVU169
+ 171:Core/Src/main.c ****         Save_BlinkCount();
+ 661              		.loc 1 171 21 is_stmt 0 view .LVU170
+ 662 0014 034B     		ldr	r3, .L34+4
+ 663 0016 0422     		movs	r2, #4
+ 664 0018 1A70     		strb	r2, [r3]
+ 172:Core/Src/main.c ****     }
+ 665              		.loc 1 172 9 is_stmt 1 view .LVU171
+ 666 001a FFF7FEFF 		bl	Save_BlinkCount
+ 667              	.LVL33:
+ 172:Core/Src/main.c ****     }
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 19
+
+
+ 668              		.loc 1 172 9 is_stmt 0 view .LVU172
+ 669 001e F8E7     		b	.L29
+ 670              	.L35:
+ 671              		.align	2
+ 672              	.L34:
+ 673 0020 00FC0008 		.word	134282240
+ 674 0024 00000000 		.word	blink_count
+ 675              		.cfi_endproc
+ 676              	.LFE71:
+ 678              		.section	.text.SystemClock_Config,"ax",%progbits
+ 679              		.align	1
+ 680              		.global	SystemClock_Config
+ 681              		.syntax unified
+ 682              		.thumb
+ 683              		.thumb_func
+ 685              	SystemClock_Config:
+ 686              	.LFB72:
+ 181:Core/Src/main.c ****     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+ 687              		.loc 1 181 1 is_stmt 1 view -0
+ 688              		.cfi_startproc
+ 689              		@ args = 0, pretend = 0, frame = 64
+ 690              		@ frame_needed = 0, uses_anonymous_args = 0
+ 691 0000 F0B5     		push	{r4, r5, r6, r7, lr}
+ 692              	.LCFI13:
+ 693              		.cfi_def_cfa_offset 20
+ 694              		.cfi_offset 4, -20
+ 695              		.cfi_offset 5, -16
+ 696              		.cfi_offset 6, -12
+ 697              		.cfi_offset 7, -8
+ 698              		.cfi_offset 14, -4
+ 699 0002 91B0     		sub	sp, sp, #68
+ 700              	.LCFI14:
+ 701              		.cfi_def_cfa_offset 88
+ 182:Core/Src/main.c ****     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+ 702              		.loc 1 182 5 view .LVU174
+ 182:Core/Src/main.c ****     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+ 703              		.loc 1 182 24 is_stmt 0 view .LVU175
+ 704 0004 06AF     		add	r7, sp, #24
+ 705 0006 2822     		movs	r2, #40
+ 706 0008 0021     		movs	r1, #0
+ 707 000a 3846     		mov	r0, r7
+ 708 000c FFF7FEFF 		bl	memset
+ 709              	.LVL34:
+ 183:Core/Src/main.c **** 
+ 710              		.loc 1 183 5 is_stmt 1 view .LVU176
+ 183:Core/Src/main.c **** 
+ 711              		.loc 1 183 24 is_stmt 0 view .LVU177
+ 712 0010 01AD     		add	r5, sp, #4
+ 713 0012 0024     		movs	r4, #0
+ 714 0014 0194     		str	r4, [sp, #4]
+ 715 0016 0294     		str	r4, [sp, #8]
+ 716 0018 0394     		str	r4, [sp, #12]
+ 717 001a 0494     		str	r4, [sp, #16]
+ 718 001c 0594     		str	r4, [sp, #20]
+ 185:Core/Src/main.c ****     RCC_OscInitStruct.HSEState       = RCC_HSE_ON;
+ 719              		.loc 1 185 5 is_stmt 1 view .LVU178
+ 185:Core/Src/main.c ****     RCC_OscInitStruct.HSEState       = RCC_HSE_ON;
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 20
+
+
+ 720              		.loc 1 185 38 is_stmt 0 view .LVU179
+ 721 001e 0122     		movs	r2, #1
+ 722 0020 0692     		str	r2, [sp, #24]
+ 186:Core/Src/main.c ****     RCC_OscInitStruct.HSEPredivValue = RCC_HSE_PREDIV_DIV1;
+ 723              		.loc 1 186 5 is_stmt 1 view .LVU180
+ 186:Core/Src/main.c ****     RCC_OscInitStruct.HSEPredivValue = RCC_HSE_PREDIV_DIV1;
+ 724              		.loc 1 186 38 is_stmt 0 view .LVU181
+ 725 0022 4FF48033 		mov	r3, #65536
+ 726 0026 0793     		str	r3, [sp, #28]
+ 187:Core/Src/main.c ****     RCC_OscInitStruct.HSIState       = RCC_HSI_ON;
+ 727              		.loc 1 187 5 is_stmt 1 view .LVU182
+ 188:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLState   = RCC_PLL_ON;
+ 728              		.loc 1 188 5 view .LVU183
+ 188:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLState   = RCC_PLL_ON;
+ 729              		.loc 1 188 38 is_stmt 0 view .LVU184
+ 730 0028 0A92     		str	r2, [sp, #40]
+ 189:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
+ 731              		.loc 1 189 5 is_stmt 1 view .LVU185
+ 189:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
+ 732              		.loc 1 189 38 is_stmt 0 view .LVU186
+ 733 002a 0226     		movs	r6, #2
+ 734 002c 0D96     		str	r6, [sp, #52]
+ 190:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLMUL     = RCC_PLL_MUL9;
+ 735              		.loc 1 190 5 is_stmt 1 view .LVU187
+ 190:Core/Src/main.c ****     RCC_OscInitStruct.PLL.PLLMUL     = RCC_PLL_MUL9;
+ 736              		.loc 1 190 38 is_stmt 0 view .LVU188
+ 737 002e 0E93     		str	r3, [sp, #56]
+ 191:Core/Src/main.c ****     HAL_RCC_OscConfig(&RCC_OscInitStruct);
+ 738              		.loc 1 191 5 is_stmt 1 view .LVU189
+ 191:Core/Src/main.c ****     HAL_RCC_OscConfig(&RCC_OscInitStruct);
+ 739              		.loc 1 191 38 is_stmt 0 view .LVU190
+ 740 0030 4FF4E013 		mov	r3, #1835008
+ 741 0034 0F93     		str	r3, [sp, #60]
+ 192:Core/Src/main.c **** 
+ 742              		.loc 1 192 5 is_stmt 1 view .LVU191
+ 743 0036 3846     		mov	r0, r7
+ 744 0038 FFF7FEFF 		bl	HAL_RCC_OscConfig
+ 745              	.LVL35:
+ 194:Core/Src/main.c ****                                      | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+ 746              		.loc 1 194 5 view .LVU192
+ 194:Core/Src/main.c ****                                      | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+ 747              		.loc 1 194 38 is_stmt 0 view .LVU193
+ 748 003c 0F23     		movs	r3, #15
+ 749 003e 0193     		str	r3, [sp, #4]
+ 196:Core/Src/main.c ****     RCC_ClkInitStruct.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+ 750              		.loc 1 196 5 is_stmt 1 view .LVU194
+ 196:Core/Src/main.c ****     RCC_ClkInitStruct.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+ 751              		.loc 1 196 38 is_stmt 0 view .LVU195
+ 752 0040 0296     		str	r6, [sp, #8]
+ 197:Core/Src/main.c ****     RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
+ 753              		.loc 1 197 5 is_stmt 1 view .LVU196
+ 197:Core/Src/main.c ****     RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
+ 754              		.loc 1 197 38 is_stmt 0 view .LVU197
+ 755 0042 0394     		str	r4, [sp, #12]
+ 198:Core/Src/main.c ****     RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+ 756              		.loc 1 198 5 is_stmt 1 view .LVU198
+ 198:Core/Src/main.c ****     RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 21
+
+
+ 757              		.loc 1 198 38 is_stmt 0 view .LVU199
+ 758 0044 4FF48063 		mov	r3, #1024
+ 759 0048 0493     		str	r3, [sp, #16]
+ 199:Core/Src/main.c ****     HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2);
+ 760              		.loc 1 199 5 is_stmt 1 view .LVU200
+ 199:Core/Src/main.c ****     HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2);
+ 761              		.loc 1 199 38 is_stmt 0 view .LVU201
+ 762 004a 0594     		str	r4, [sp, #20]
+ 200:Core/Src/main.c **** }
+ 763              		.loc 1 200 5 is_stmt 1 view .LVU202
+ 764 004c 3146     		mov	r1, r6
+ 765 004e 2846     		mov	r0, r5
+ 766 0050 FFF7FEFF 		bl	HAL_RCC_ClockConfig
+ 767              	.LVL36:
+ 201:Core/Src/main.c **** 
+ 768              		.loc 1 201 1 is_stmt 0 view .LVU203
+ 769 0054 11B0     		add	sp, sp, #68
+ 770              	.LCFI15:
+ 771              		.cfi_def_cfa_offset 20
+ 772              		@ sp needed
+ 773 0056 F0BD     		pop	{r4, r5, r6, r7, pc}
+ 774              		.cfi_endproc
+ 775              	.LFE72:
+ 777              		.section	.text.main,"ax",%progbits
+ 778              		.align	1
+ 779              		.global	main
+ 780              		.syntax unified
+ 781              		.thumb
+ 782              		.thumb_func
+ 784              	main:
+ 785              	.LFB65:
+  34:Core/Src/main.c ****     HAL_Init();
+ 786              		.loc 1 34 1 is_stmt 1 view -0
+ 787              		.cfi_startproc
+ 788              		@ args = 0, pretend = 0, frame = 0
+ 789              		@ frame_needed = 0, uses_anonymous_args = 0
+ 790 0000 08B5     		push	{r3, lr}
+ 791              	.LCFI16:
+ 792              		.cfi_def_cfa_offset 8
+ 793              		.cfi_offset 3, -8
+ 794              		.cfi_offset 14, -4
+  35:Core/Src/main.c ****     SystemClock_Config();
+ 795              		.loc 1 35 5 view .LVU205
+ 796 0002 FFF7FEFF 		bl	HAL_Init
+ 797              	.LVL37:
+  36:Core/Src/main.c ****     MX_GPIO_Init();
+ 798              		.loc 1 36 5 view .LVU206
+ 799 0006 FFF7FEFF 		bl	SystemClock_Config
+ 800              	.LVL38:
+  37:Core/Src/main.c ****     MX_TIM2_Init();
+ 801              		.loc 1 37 5 view .LVU207
+ 802 000a FFF7FEFF 		bl	MX_GPIO_Init
+ 803              	.LVL39:
+  38:Core/Src/main.c ****     Load_BlinkCount();
+ 804              		.loc 1 38 5 view .LVU208
+ 805 000e FFF7FEFF 		bl	MX_TIM2_Init
+ 806              	.LVL40:
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 22
+
+
+  39:Core/Src/main.c ****     HAL_TIM_Base_Start_IT(&htim2);
+ 807              		.loc 1 39 5 view .LVU209
+ 808 0012 FFF7FEFF 		bl	Load_BlinkCount
+ 809              	.LVL41:
+  40:Core/Src/main.c **** 
+ 810              		.loc 1 40 5 view .LVU210
+ 811 0016 2248     		ldr	r0, .L46
+ 812 0018 FFF7FEFF 		bl	HAL_TIM_Base_Start_IT
+ 813              	.LVL42:
+ 814 001c 28E0     		b	.L44
+ 815              	.LVL43:
+ 816              	.L39:
+ 817              	.LBB7:
+  57:Core/Src/main.c ****             {
+ 818              		.loc 1 57 13 view .LVU211
+  57:Core/Src/main.c ****             {
+ 819              		.loc 1 57 17 is_stmt 0 view .LVU212
+ 820 001e 214B     		ldr	r3, .L46+4
+ 821 0020 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  57:Core/Src/main.c ****             {
+ 822              		.loc 1 57 16 view .LVU213
+ 823 0022 13B3     		cbz	r3, .L40
+  59:Core/Src/main.c ****                 if (!factory_reset_done)
+ 824              		.loc 1 59 17 is_stmt 1 view .LVU214
+  59:Core/Src/main.c ****                 if (!factory_reset_done)
+ 825              		.loc 1 59 29 is_stmt 0 view .LVU215
+ 826 0024 1F4B     		ldr	r3, .L46+4
+ 827 0026 0022     		movs	r2, #0
+ 828 0028 1A70     		strb	r2, [r3]
+  60:Core/Src/main.c ****                 {
+ 829              		.loc 1 60 17 is_stmt 1 view .LVU216
+  60:Core/Src/main.c ****                 {
+ 830              		.loc 1 60 21 is_stmt 0 view .LVU217
+ 831 002a 1F4B     		ldr	r3, .L46+8
+ 832 002c 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  60:Core/Src/main.c ****                 {
+ 833              		.loc 1 60 20 view .LVU218
+ 834 002e CBB9     		cbnz	r3, .L41
+  62:Core/Src/main.c ****                         blink_count++;
+ 835              		.loc 1 62 21 is_stmt 1 view .LVU219
+  62:Core/Src/main.c ****                         blink_count++;
+ 836              		.loc 1 62 37 is_stmt 0 view .LVU220
+ 837 0030 1E4B     		ldr	r3, .L46+12
+ 838 0032 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  62:Core/Src/main.c ****                         blink_count++;
+ 839              		.loc 1 62 24 view .LVU221
+ 840 0034 062B     		cmp	r3, #6
+ 841 0036 2ED8     		bhi	.L42
+  63:Core/Src/main.c ****                     else
+ 842              		.loc 1 63 25 is_stmt 1 view .LVU222
+  63:Core/Src/main.c ****                     else
+ 843              		.loc 1 63 36 is_stmt 0 view .LVU223
+ 844 0038 1C4A     		ldr	r2, .L46+12
+ 845 003a 1378     		ldrb	r3, [r2]	@ zero_extendqisi2
+ 846 003c 0133     		adds	r3, r3, #1
+ 847 003e DBB2     		uxtb	r3, r3
+ 848 0040 1370     		strb	r3, [r2]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 23
+
+
+ 849              	.L43:
+  67:Core/Src/main.c ****                     in_off_phase = 0;
+ 850              		.loc 1 67 21 is_stmt 1 view .LVU224
+  67:Core/Src/main.c ****                     in_off_phase = 0;
+ 851              		.loc 1 67 34 is_stmt 0 view .LVU225
+ 852 0042 0023     		movs	r3, #0
+ 853 0044 1A4A     		ldr	r2, .L46+16
+ 854 0046 1370     		strb	r3, [r2]
+  68:Core/Src/main.c ****                     off_ticks    = 0;
+ 855              		.loc 1 68 21 is_stmt 1 view .LVU226
+  68:Core/Src/main.c ****                     off_ticks    = 0;
+ 856              		.loc 1 68 34 is_stmt 0 view .LVU227
+ 857 0048 1A4A     		ldr	r2, .L46+20
+ 858 004a 1370     		strb	r3, [r2]
+  69:Core/Src/main.c ****                     led_state    = 0;
+ 859              		.loc 1 69 21 is_stmt 1 view .LVU228
+  69:Core/Src/main.c ****                     led_state    = 0;
+ 860              		.loc 1 69 34 is_stmt 0 view .LVU229
+ 861 004c 1A4A     		ldr	r2, .L46+24
+ 862 004e 1360     		str	r3, [r2]
+  70:Core/Src/main.c ****                     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+ 863              		.loc 1 70 21 is_stmt 1 view .LVU230
+  70:Core/Src/main.c ****                     HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+ 864              		.loc 1 70 34 is_stmt 0 view .LVU231
+ 865 0050 1A4A     		ldr	r2, .L46+28
+ 866 0052 1370     		strb	r3, [r2]
+  71:Core/Src/main.c ****                     Save_BlinkCount();
+ 867              		.loc 1 71 21 is_stmt 1 view .LVU232
+ 868 0054 0122     		movs	r2, #1
+ 869 0056 4FF40051 		mov	r1, #8192
+ 870 005a 1948     		ldr	r0, .L46+32
+ 871              	.LVL44:
+  71:Core/Src/main.c ****                     Save_BlinkCount();
+ 872              		.loc 1 71 21 is_stmt 0 view .LVU233
+ 873 005c FFF7FEFF 		bl	HAL_GPIO_WritePin
+ 874              	.LVL45:
+  72:Core/Src/main.c ****                 }
+ 875              		.loc 1 72 21 is_stmt 1 view .LVU234
+ 876 0060 FFF7FEFF 		bl	Save_BlinkCount
+ 877              	.LVL46:
+ 878              	.L41:
+  74:Core/Src/main.c ****             }
+ 879              		.loc 1 74 17 view .LVU235
+  74:Core/Src/main.c ****             }
+ 880              		.loc 1 74 36 is_stmt 0 view .LVU236
+ 881 0064 104B     		ldr	r3, .L46+8
+ 882 0066 0022     		movs	r2, #0
+ 883 0068 1A70     		strb	r2, [r3]
+ 884              	.L40:
+  78:Core/Src/main.c ****     }
+ 885              		.loc 1 78 9 is_stmt 1 view .LVU237
+ 886 006a 1420     		movs	r0, #20
+ 887 006c FFF7FEFF 		bl	HAL_Delay
+ 888              	.LVL47:
+ 889              	.LBE7:
+  42:Core/Src/main.c ****     {
+ 890              		.loc 1 42 11 view .LVU238
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 24
+
+
+ 891              	.L44:
+  42:Core/Src/main.c ****     {
+ 892              		.loc 1 42 5 view .LVU239
+ 893              	.LBB8:
+  44:Core/Src/main.c **** 
+ 894              		.loc 1 44 9 view .LVU240
+  44:Core/Src/main.c **** 
+ 895              		.loc 1 44 28 is_stmt 0 view .LVU241
+ 896 0070 0121     		movs	r1, #1
+ 897 0072 1448     		ldr	r0, .L46+36
+ 898 0074 FFF7FEFF 		bl	HAL_GPIO_ReadPin
+ 899              	.LVL48:
+  46:Core/Src/main.c ****         {
+ 900              		.loc 1 46 9 is_stmt 1 view .LVU242
+  46:Core/Src/main.c ****         {
+ 901              		.loc 1 46 12 is_stmt 0 view .LVU243
+ 902 0078 0028     		cmp	r0, #0
+ 903 007a D0D1     		bne	.L39
+  48:Core/Src/main.c ****             {
+ 904              		.loc 1 48 13 is_stmt 1 view .LVU244
+  48:Core/Src/main.c ****             {
+ 905              		.loc 1 48 17 is_stmt 0 view .LVU245
+ 906 007c 094B     		ldr	r3, .L46+4
+ 907 007e 1B78     		ldrb	r3, [r3]	@ zero_extendqisi2
+  48:Core/Src/main.c ****             {
+ 908              		.loc 1 48 16 view .LVU246
+ 909 0080 002B     		cmp	r3, #0
+ 910 0082 F2D1     		bne	.L40
+  50:Core/Src/main.c ****                 btn_hold_ticks = 0;
+ 911              		.loc 1 50 17 is_stmt 1 view .LVU247
+  50:Core/Src/main.c ****                 btn_hold_ticks = 0;
+ 912              		.loc 1 50 29 is_stmt 0 view .LVU248
+ 913 0084 074B     		ldr	r3, .L46+4
+ 914 0086 0122     		movs	r2, #1
+ 915 0088 1A70     		strb	r2, [r3]
+  51:Core/Src/main.c ****                 factory_reset_done = 0;
+ 916              		.loc 1 51 17 is_stmt 1 view .LVU249
+  51:Core/Src/main.c ****                 factory_reset_done = 0;
+ 917              		.loc 1 51 32 is_stmt 0 view .LVU250
+ 918 008a 0023     		movs	r3, #0
+ 919 008c 0E4A     		ldr	r2, .L46+40
+ 920 008e 1360     		str	r3, [r2]
+  52:Core/Src/main.c ****             }
+ 921              		.loc 1 52 17 is_stmt 1 view .LVU251
+  52:Core/Src/main.c ****             }
+ 922              		.loc 1 52 36 is_stmt 0 view .LVU252
+ 923 0090 054A     		ldr	r2, .L46+8
+ 924 0092 1370     		strb	r3, [r2]
+ 925 0094 E9E7     		b	.L40
+ 926              	.L42:
+  65:Core/Src/main.c **** 
+ 927              		.loc 1 65 25 is_stmt 1 view .LVU253
+  65:Core/Src/main.c **** 
+ 928              		.loc 1 65 37 is_stmt 0 view .LVU254
+ 929 0096 054B     		ldr	r3, .L46+12
+ 930 0098 0422     		movs	r2, #4
+ 931 009a 1A70     		strb	r2, [r3]
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 25
+
+
+ 932 009c D1E7     		b	.L43
+ 933              	.L47:
+ 934 009e 00BF     		.align	2
+ 935              	.L46:
+ 936 00a0 00000000 		.word	htim2
+ 937 00a4 00000000 		.word	btn_pressed
+ 938 00a8 00000000 		.word	factory_reset_done
+ 939 00ac 00000000 		.word	blink_count
+ 940 00b0 00000000 		.word	blink_done
+ 941 00b4 00000000 		.word	in_off_phase
+ 942 00b8 00000000 		.word	off_ticks
+ 943 00bc 00000000 		.word	led_state
+ 944 00c0 00100140 		.word	1073811456
+ 945 00c4 00080140 		.word	1073809408
+ 946 00c8 00000000 		.word	btn_hold_ticks
+ 947              	.LBE8:
+ 948              		.cfi_endproc
+ 949              	.LFE65:
+ 951              		.section	.text.Error_Handler,"ax",%progbits
+ 952              		.align	1
+ 953              		.global	Error_Handler
+ 954              		.syntax unified
+ 955              		.thumb
+ 956              		.thumb_func
+ 958              	Error_Handler:
+ 959              	.LFB75:
+ 245:Core/Src/main.c **** 
+ 246:Core/Src/main.c **** void Error_Handler(void)
+ 247:Core/Src/main.c **** {
+ 960              		.loc 1 247 1 is_stmt 1 view -0
+ 961              		.cfi_startproc
+ 962              		@ Volatile: function does not return.
+ 963              		@ args = 0, pretend = 0, frame = 0
+ 964              		@ frame_needed = 0, uses_anonymous_args = 0
+ 965              		@ link register save eliminated.
+ 248:Core/Src/main.c ****     __disable_irq();
+ 966              		.loc 1 248 5 view .LVU256
+ 967              	.LBB9:
+ 968              	.LBI9:
+ 969              		.file 2 "Drivers/CMSIS/Include/cmsis_gcc.h"
+   1:Drivers/CMSIS/Include/cmsis_gcc.h **** /**************************************************************************//**
+   2:Drivers/CMSIS/Include/cmsis_gcc.h ****  * @file     cmsis_gcc.h
+   3:Drivers/CMSIS/Include/cmsis_gcc.h ****  * @brief    CMSIS compiler GCC header file
+   4:Drivers/CMSIS/Include/cmsis_gcc.h ****  * @version  V5.0.4
+   5:Drivers/CMSIS/Include/cmsis_gcc.h ****  * @date     09. April 2018
+   6:Drivers/CMSIS/Include/cmsis_gcc.h ****  ******************************************************************************/
+   7:Drivers/CMSIS/Include/cmsis_gcc.h **** /*
+   8:Drivers/CMSIS/Include/cmsis_gcc.h ****  * Copyright (c) 2009-2018 Arm Limited. All rights reserved.
+   9:Drivers/CMSIS/Include/cmsis_gcc.h ****  *
+  10:Drivers/CMSIS/Include/cmsis_gcc.h ****  * SPDX-License-Identifier: Apache-2.0
+  11:Drivers/CMSIS/Include/cmsis_gcc.h ****  *
+  12:Drivers/CMSIS/Include/cmsis_gcc.h ****  * Licensed under the Apache License, Version 2.0 (the License); you may
+  13:Drivers/CMSIS/Include/cmsis_gcc.h ****  * not use this file except in compliance with the License.
+  14:Drivers/CMSIS/Include/cmsis_gcc.h ****  * You may obtain a copy of the License at
+  15:Drivers/CMSIS/Include/cmsis_gcc.h ****  *
+  16:Drivers/CMSIS/Include/cmsis_gcc.h ****  * www.apache.org/licenses/LICENSE-2.0
+  17:Drivers/CMSIS/Include/cmsis_gcc.h ****  *
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 26
+
+
+  18:Drivers/CMSIS/Include/cmsis_gcc.h ****  * Unless required by applicable law or agreed to in writing, software
+  19:Drivers/CMSIS/Include/cmsis_gcc.h ****  * distributed under the License is distributed on an AS IS BASIS, WITHOUT
+  20:Drivers/CMSIS/Include/cmsis_gcc.h ****  * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  21:Drivers/CMSIS/Include/cmsis_gcc.h ****  * See the License for the specific language governing permissions and
+  22:Drivers/CMSIS/Include/cmsis_gcc.h ****  * limitations under the License.
+  23:Drivers/CMSIS/Include/cmsis_gcc.h ****  */
+  24:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+  25:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef __CMSIS_GCC_H
+  26:Drivers/CMSIS/Include/cmsis_gcc.h **** #define __CMSIS_GCC_H
+  27:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+  28:Drivers/CMSIS/Include/cmsis_gcc.h **** /* ignore some GCC warnings */
+  29:Drivers/CMSIS/Include/cmsis_gcc.h **** #pragma GCC diagnostic push
+  30:Drivers/CMSIS/Include/cmsis_gcc.h **** #pragma GCC diagnostic ignored "-Wsign-conversion"
+  31:Drivers/CMSIS/Include/cmsis_gcc.h **** #pragma GCC diagnostic ignored "-Wconversion"
+  32:Drivers/CMSIS/Include/cmsis_gcc.h **** #pragma GCC diagnostic ignored "-Wunused-parameter"
+  33:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+  34:Drivers/CMSIS/Include/cmsis_gcc.h **** /* Fallback for __has_builtin */
+  35:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef __has_builtin
+  36:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __has_builtin(x) (0)
+  37:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  38:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+  39:Drivers/CMSIS/Include/cmsis_gcc.h **** /* CMSIS compiler specific defines */
+  40:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __ASM
+  41:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __ASM                                  __asm
+  42:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  43:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __INLINE
+  44:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __INLINE                               inline
+  45:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  46:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __STATIC_INLINE
+  47:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __STATIC_INLINE                        static inline
+  48:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  49:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __STATIC_FORCEINLINE                 
+  50:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __STATIC_FORCEINLINE                   __attribute__((always_inline)) static inline
+  51:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif                                           
+  52:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __NO_RETURN
+  53:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __NO_RETURN                            __attribute__((__noreturn__))
+  54:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  55:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __USED
+  56:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __USED                                 __attribute__((used))
+  57:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  58:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __WEAK
+  59:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __WEAK                                 __attribute__((weak))
+  60:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  61:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __PACKED
+  62:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __PACKED                               __attribute__((packed, aligned(1)))
+  63:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  64:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __PACKED_STRUCT
+  65:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __PACKED_STRUCT                        struct __attribute__((packed, aligned(1)))
+  66:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  67:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __PACKED_UNION
+  68:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __PACKED_UNION                         union __attribute__((packed, aligned(1)))
+  69:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  70:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __UNALIGNED_UINT32        /* deprecated */
+  71:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic push
+  72:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wpacked"
+  73:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wattributes"
+  74:Drivers/CMSIS/Include/cmsis_gcc.h ****   struct __attribute__((packed)) T_UINT32 { uint32_t v; };
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 27
+
+
+  75:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic pop
+  76:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __UNALIGNED_UINT32(x)                  (((struct T_UINT32 *)(x))->v)
+  77:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  78:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __UNALIGNED_UINT16_WRITE
+  79:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic push
+  80:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wpacked"
+  81:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wattributes"
+  82:Drivers/CMSIS/Include/cmsis_gcc.h ****   __PACKED_STRUCT T_UINT16_WRITE { uint16_t v; };
+  83:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic pop
+  84:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __UNALIGNED_UINT16_WRITE(addr, val)    (void)((((struct T_UINT16_WRITE *)(void *)(addr))-
+  85:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  86:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __UNALIGNED_UINT16_READ
+  87:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic push
+  88:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wpacked"
+  89:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wattributes"
+  90:Drivers/CMSIS/Include/cmsis_gcc.h ****   __PACKED_STRUCT T_UINT16_READ { uint16_t v; };
+  91:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic pop
+  92:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __UNALIGNED_UINT16_READ(addr)          (((const struct T_UINT16_READ *)(const void *)(add
+  93:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+  94:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __UNALIGNED_UINT32_WRITE
+  95:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic push
+  96:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wpacked"
+  97:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wattributes"
+  98:Drivers/CMSIS/Include/cmsis_gcc.h ****   __PACKED_STRUCT T_UINT32_WRITE { uint32_t v; };
+  99:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic pop
+ 100:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __UNALIGNED_UINT32_WRITE(addr, val)    (void)((((struct T_UINT32_WRITE *)(void *)(addr))-
+ 101:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+ 102:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __UNALIGNED_UINT32_READ
+ 103:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic push
+ 104:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wpacked"
+ 105:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic ignored "-Wattributes"
+ 106:Drivers/CMSIS/Include/cmsis_gcc.h ****   __PACKED_STRUCT T_UINT32_READ { uint32_t v; };
+ 107:Drivers/CMSIS/Include/cmsis_gcc.h ****   #pragma GCC diagnostic pop
+ 108:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __UNALIGNED_UINT32_READ(addr)          (((const struct T_UINT32_READ *)(const void *)(add
+ 109:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+ 110:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __ALIGNED
+ 111:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __ALIGNED(x)                           __attribute__((aligned(x)))
+ 112:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+ 113:Drivers/CMSIS/Include/cmsis_gcc.h **** #ifndef   __RESTRICT
+ 114:Drivers/CMSIS/Include/cmsis_gcc.h ****   #define __RESTRICT                             __restrict
+ 115:Drivers/CMSIS/Include/cmsis_gcc.h **** #endif
+ 116:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+ 117:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+ 118:Drivers/CMSIS/Include/cmsis_gcc.h **** /* ###########################  Core Function Access  ########################### */
+ 119:Drivers/CMSIS/Include/cmsis_gcc.h **** /** \ingroup  CMSIS_Core_FunctionInterface
+ 120:Drivers/CMSIS/Include/cmsis_gcc.h ****     \defgroup CMSIS_Core_RegAccFunctions CMSIS Core Register Access Functions
+ 121:Drivers/CMSIS/Include/cmsis_gcc.h ****   @{
+ 122:Drivers/CMSIS/Include/cmsis_gcc.h ****  */
+ 123:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+ 124:Drivers/CMSIS/Include/cmsis_gcc.h **** /**
+ 125:Drivers/CMSIS/Include/cmsis_gcc.h ****   \brief   Enable IRQ Interrupts
+ 126:Drivers/CMSIS/Include/cmsis_gcc.h ****   \details Enables IRQ interrupts by clearing the I-bit in the CPSR.
+ 127:Drivers/CMSIS/Include/cmsis_gcc.h ****            Can only be executed in Privileged modes.
+ 128:Drivers/CMSIS/Include/cmsis_gcc.h ****  */
+ 129:Drivers/CMSIS/Include/cmsis_gcc.h **** __STATIC_FORCEINLINE void __enable_irq(void)
+ 130:Drivers/CMSIS/Include/cmsis_gcc.h **** {
+ 131:Drivers/CMSIS/Include/cmsis_gcc.h ****   __ASM volatile ("cpsie i" : : : "memory");
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 28
+
+
+ 132:Drivers/CMSIS/Include/cmsis_gcc.h **** }
+ 133:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+ 134:Drivers/CMSIS/Include/cmsis_gcc.h **** 
+ 135:Drivers/CMSIS/Include/cmsis_gcc.h **** /**
+ 136:Drivers/CMSIS/Include/cmsis_gcc.h ****   \brief   Disable IRQ Interrupts
+ 137:Drivers/CMSIS/Include/cmsis_gcc.h ****   \details Disables IRQ interrupts by setting the I-bit in the CPSR.
+ 138:Drivers/CMSIS/Include/cmsis_gcc.h ****            Can only be executed in Privileged modes.
+ 139:Drivers/CMSIS/Include/cmsis_gcc.h ****  */
+ 140:Drivers/CMSIS/Include/cmsis_gcc.h **** __STATIC_FORCEINLINE void __disable_irq(void)
+ 970              		.loc 2 140 27 view .LVU257
+ 971              	.LBB10:
+ 141:Drivers/CMSIS/Include/cmsis_gcc.h **** {
+ 142:Drivers/CMSIS/Include/cmsis_gcc.h ****   __ASM volatile ("cpsid i" : : : "memory");
+ 972              		.loc 2 142 3 view .LVU258
+ 973              		.syntax unified
+ 974              	@ 142 "Drivers/CMSIS/Include/cmsis_gcc.h" 1
+ 975 0000 72B6     		cpsid i
+ 976              	@ 0 "" 2
+ 977              		.thumb
+ 978              		.syntax unified
+ 979              	.L49:
+ 980              	.LBE10:
+ 981              	.LBE9:
+ 249:Core/Src/main.c ****     while (1) {}
+ 982              		.loc 1 249 5 view .LVU259
+ 983              		.loc 1 249 16 view .LVU260
+ 984              		.loc 1 249 11 view .LVU261
+ 985 0002 FEE7     		b	.L49
+ 986              		.cfi_endproc
+ 987              	.LFE75:
+ 989              		.global	factory_reset_done
+ 990              		.section	.bss.factory_reset_done,"aw",%nobits
+ 993              	factory_reset_done:
+ 994 0000 00       		.space	1
+ 995              		.global	btn_hold_ticks
+ 996              		.section	.bss.btn_hold_ticks,"aw",%nobits
+ 997              		.align	2
+ 1000              	btn_hold_ticks:
+ 1001 0000 00000000 		.space	4
+ 1002              		.global	btn_pressed
+ 1003              		.section	.bss.btn_pressed,"aw",%nobits
+ 1006              	btn_pressed:
+ 1007 0000 00       		.space	1
+ 1008              		.global	in_off_phase
+ 1009              		.section	.bss.in_off_phase,"aw",%nobits
+ 1012              	in_off_phase:
+ 1013 0000 00       		.space	1
+ 1014              		.global	off_ticks
+ 1015              		.section	.bss.off_ticks,"aw",%nobits
+ 1016              		.align	2
+ 1019              	off_ticks:
+ 1020 0000 00000000 		.space	4
+ 1021              		.global	led_state
+ 1022              		.section	.bss.led_state,"aw",%nobits
+ 1025              	led_state:
+ 1026 0000 00       		.space	1
+ 1027              		.global	blink_done
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 29
+
+
+ 1028              		.section	.bss.blink_done,"aw",%nobits
+ 1031              	blink_done:
+ 1032 0000 00       		.space	1
+ 1033              		.global	blink_count
+ 1034              		.section	.data.blink_count,"aw"
+ 1037              	blink_count:
+ 1038 0000 04       		.byte	4
+ 1039              		.global	htim2
+ 1040              		.section	.bss.htim2,"aw",%nobits
+ 1041              		.align	2
+ 1044              	htim2:
+ 1045 0000 00000000 		.space	72
+ 1045      00000000 
+ 1045      00000000 
+ 1045      00000000 
+ 1045      00000000 
+ 1046              		.text
+ 1047              	.Letext0:
+ 1048              		.file 3 "Drivers/CMSIS/Device/ST/STM32F1xx/Include/stm32f103xb.h"
+ 1049              		.file 4 "D:\\GOMULU\\STM32CubeCLT_1.21.0\\GNU-tools-for-STM32\\bin\\../lib/gcc/arm-none-eabi/14.3.
+ 1050              		.file 5 "D:\\GOMULU\\STM32CubeCLT_1.21.0\\GNU-tools-for-STM32\\bin\\../lib/gcc/arm-none-eabi/14.3.
+ 1051              		.file 6 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_def.h"
+ 1052              		.file 7 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_rcc.h"
+ 1053              		.file 8 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_rcc_ex.h"
+ 1054              		.file 9 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_gpio.h"
+ 1055              		.file 10 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_dma.h"
+ 1056              		.file 11 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_flash_ex.h"
+ 1057              		.file 12 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_tim.h"
+ 1058              		.file 13 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_flash.h"
+ 1059              		.file 14 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_cortex.h"
+ 1060              		.file 15 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal.h"
+ 1061              		.file 16 "<built-in>"
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 30
+
+
+DEFINED SYMBOLS
+                            *ABS*:00000000 main.c
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:19     .text.MX_GPIO_Init:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:24     .text.MX_GPIO_Init:00000000 MX_GPIO_Init
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:155    .text.MX_GPIO_Init:00000094 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:161    .text.MX_TIM2_Init:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:166    .text.MX_TIM2_Init:00000000 MX_TIM2_Init
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:242    .text.MX_TIM2_Init:00000050 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1044   .bss.htim2:00000000 htim2
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:248    .text.Flash_ErasePage:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:254    .text.Flash_ErasePage:00000000 Flash_ErasePage
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:311    .text.Flash_WriteHalfWord:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:317    .text.Flash_WriteHalfWord:00000000 Flash_WriteHalfWord
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:354    .text.Flash_ReadHalfWord:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:360    .text.Flash_ReadHalfWord:00000000 Flash_ReadHalfWord
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:379    .text.Save_BlinkCount:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:385    .text.Save_BlinkCount:00000000 Save_BlinkCount
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:412    .text.Save_BlinkCount:00000018 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1037   .data.blink_count:00000000 blink_count
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:418    .text.HAL_TIM_PeriodElapsedCallback:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:424    .text.HAL_TIM_PeriodElapsedCallback:00000000 HAL_TIM_PeriodElapsedCallback
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:609    .text.HAL_TIM_PeriodElapsedCallback:000000cc $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1006   .bss.btn_pressed:00000000 btn_pressed
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1000   .bss.btn_hold_ticks:00000000 btn_hold_ticks
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:993    .bss.factory_reset_done:00000000 factory_reset_done
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1012   .bss.in_off_phase:00000000 in_off_phase
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1019   .bss.off_ticks:00000000 off_ticks
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1031   .bss.blink_done:00000000 blink_done
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1025   .bss.led_state:00000000 led_state
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:622    .text.Load_BlinkCount:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:628    .text.Load_BlinkCount:00000000 Load_BlinkCount
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:673    .text.Load_BlinkCount:00000020 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:679    .text.SystemClock_Config:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:685    .text.SystemClock_Config:00000000 SystemClock_Config
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:778    .text.main:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:784    .text.main:00000000 main
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:936    .text.main:000000a0 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:952    .text.Error_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:958    .text.Error_Handler:00000000 Error_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:994    .bss.factory_reset_done:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:997    .bss.btn_hold_ticks:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1007   .bss.btn_pressed:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1013   .bss.in_off_phase:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1016   .bss.off_ticks:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1026   .bss.led_state:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1032   .bss.blink_done:00000000 $d
+C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s:1041   .bss.htim2:00000000 $d
+
+UNDEFINED SYMBOLS
+HAL_GPIO_WritePin
+HAL_GPIO_Init
+HAL_TIM_Base_Init
+HAL_NVIC_SetPriority
+HAL_NVIC_EnableIRQ
+HAL_FLASH_Unlock
+HAL_FLASHEx_Erase
+HAL_FLASH_Lock
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccPQybpT.s 			page 31
+
+
+HAL_FLASH_Program
+memset
+HAL_RCC_OscConfig
+HAL_RCC_ClockConfig
+HAL_Init
+HAL_TIM_Base_Start_IT
+HAL_Delay
+HAL_GPIO_ReadPin

@@ -1,0 +1,300 @@
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 1
+
+
+   1              		.cpu cortex-m3
+   2              		.arch armv7-m
+   3              		.fpu softvfp
+   4              		.eabi_attribute 20, 1
+   5              		.eabi_attribute 21, 1
+   6              		.eabi_attribute 23, 3
+   7              		.eabi_attribute 24, 1
+   8              		.eabi_attribute 25, 1
+   9              		.eabi_attribute 26, 1
+  10              		.eabi_attribute 30, 1
+  11              		.eabi_attribute 34, 1
+  12              		.eabi_attribute 18, 4
+  13              		.file	"stm32f1xx_it.c"
+  14              		.text
+  15              	.Ltext0:
+  16              		.cfi_sections	.debug_frame
+  17              		.file 1 "Core/Src/stm32f1xx_it.c"
+  18              		.section	.text.NMI_Handler,"ax",%progbits
+  19              		.align	1
+  20              		.global	NMI_Handler
+  21              		.syntax unified
+  22              		.thumb
+  23              		.thumb_func
+  25              	NMI_Handler:
+  26              	.LFB65:
+   1:Core/Src/stm32f1xx_it.c **** #include "main.h"
+   2:Core/Src/stm32f1xx_it.c **** #include "stm32f1xx_it.h"
+   3:Core/Src/stm32f1xx_it.c **** 
+   4:Core/Src/stm32f1xx_it.c **** extern TIM_HandleTypeDef htim2;
+   5:Core/Src/stm32f1xx_it.c **** 
+   6:Core/Src/stm32f1xx_it.c **** void NMI_Handler(void) {}
+  27              		.loc 1 6 24 view -0
+  28              		.cfi_startproc
+  29              		@ args = 0, pretend = 0, frame = 0
+  30              		@ frame_needed = 0, uses_anonymous_args = 0
+  31              		@ link register save eliminated.
+  32              		.loc 1 6 25 view .LVU1
+  33 0000 7047     		bx	lr
+  34              		.cfi_endproc
+  35              	.LFE65:
+  37              		.section	.text.HardFault_Handler,"ax",%progbits
+  38              		.align	1
+  39              		.global	HardFault_Handler
+  40              		.syntax unified
+  41              		.thumb
+  42              		.thumb_func
+  44              	HardFault_Handler:
+  45              	.LFB66:
+   7:Core/Src/stm32f1xx_it.c **** void HardFault_Handler(void) { while(1){} }
+  46              		.loc 1 7 30 view -0
+  47              		.cfi_startproc
+  48              		@ Volatile: function does not return.
+  49              		@ args = 0, pretend = 0, frame = 0
+  50              		@ frame_needed = 0, uses_anonymous_args = 0
+  51              		@ link register save eliminated.
+  52              	.L3:
+  53              		.loc 1 7 32 view .LVU3
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 2
+
+
+  54              		.loc 1 7 41 view .LVU4
+  55              		.loc 1 7 37 view .LVU5
+  56 0000 FEE7     		b	.L3
+  57              		.cfi_endproc
+  58              	.LFE66:
+  60              		.section	.text.MemManage_Handler,"ax",%progbits
+  61              		.align	1
+  62              		.global	MemManage_Handler
+  63              		.syntax unified
+  64              		.thumb
+  65              		.thumb_func
+  67              	MemManage_Handler:
+  68              	.LFB67:
+   8:Core/Src/stm32f1xx_it.c **** void MemManage_Handler(void) { while(1){} }
+  69              		.loc 1 8 30 view -0
+  70              		.cfi_startproc
+  71              		@ Volatile: function does not return.
+  72              		@ args = 0, pretend = 0, frame = 0
+  73              		@ frame_needed = 0, uses_anonymous_args = 0
+  74              		@ link register save eliminated.
+  75              	.L5:
+  76              		.loc 1 8 32 view .LVU7
+  77              		.loc 1 8 41 view .LVU8
+  78              		.loc 1 8 37 view .LVU9
+  79 0000 FEE7     		b	.L5
+  80              		.cfi_endproc
+  81              	.LFE67:
+  83              		.section	.text.BusFault_Handler,"ax",%progbits
+  84              		.align	1
+  85              		.global	BusFault_Handler
+  86              		.syntax unified
+  87              		.thumb
+  88              		.thumb_func
+  90              	BusFault_Handler:
+  91              	.LFB68:
+   9:Core/Src/stm32f1xx_it.c **** void BusFault_Handler(void) { while(1){} }
+  92              		.loc 1 9 29 view -0
+  93              		.cfi_startproc
+  94              		@ Volatile: function does not return.
+  95              		@ args = 0, pretend = 0, frame = 0
+  96              		@ frame_needed = 0, uses_anonymous_args = 0
+  97              		@ link register save eliminated.
+  98              	.L7:
+  99              		.loc 1 9 31 view .LVU11
+ 100              		.loc 1 9 40 view .LVU12
+ 101              		.loc 1 9 36 view .LVU13
+ 102 0000 FEE7     		b	.L7
+ 103              		.cfi_endproc
+ 104              	.LFE68:
+ 106              		.section	.text.UsageFault_Handler,"ax",%progbits
+ 107              		.align	1
+ 108              		.global	UsageFault_Handler
+ 109              		.syntax unified
+ 110              		.thumb
+ 111              		.thumb_func
+ 113              	UsageFault_Handler:
+ 114              	.LFB69:
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 3
+
+
+  10:Core/Src/stm32f1xx_it.c **** void UsageFault_Handler(void) { while(1){} }
+ 115              		.loc 1 10 31 view -0
+ 116              		.cfi_startproc
+ 117              		@ Volatile: function does not return.
+ 118              		@ args = 0, pretend = 0, frame = 0
+ 119              		@ frame_needed = 0, uses_anonymous_args = 0
+ 120              		@ link register save eliminated.
+ 121              	.L9:
+ 122              		.loc 1 10 33 view .LVU15
+ 123              		.loc 1 10 42 view .LVU16
+ 124              		.loc 1 10 38 view .LVU17
+ 125 0000 FEE7     		b	.L9
+ 126              		.cfi_endproc
+ 127              	.LFE69:
+ 129              		.section	.text.SVC_Handler,"ax",%progbits
+ 130              		.align	1
+ 131              		.global	SVC_Handler
+ 132              		.syntax unified
+ 133              		.thumb
+ 134              		.thumb_func
+ 136              	SVC_Handler:
+ 137              	.LFB70:
+  11:Core/Src/stm32f1xx_it.c **** void SVC_Handler(void) {}
+ 138              		.loc 1 11 24 view -0
+ 139              		.cfi_startproc
+ 140              		@ args = 0, pretend = 0, frame = 0
+ 141              		@ frame_needed = 0, uses_anonymous_args = 0
+ 142              		@ link register save eliminated.
+ 143              		.loc 1 11 25 view .LVU19
+ 144 0000 7047     		bx	lr
+ 145              		.cfi_endproc
+ 146              	.LFE70:
+ 148              		.section	.text.DebugMon_Handler,"ax",%progbits
+ 149              		.align	1
+ 150              		.global	DebugMon_Handler
+ 151              		.syntax unified
+ 152              		.thumb
+ 153              		.thumb_func
+ 155              	DebugMon_Handler:
+ 156              	.LFB71:
+  12:Core/Src/stm32f1xx_it.c **** void DebugMon_Handler(void) {}
+ 157              		.loc 1 12 29 view -0
+ 158              		.cfi_startproc
+ 159              		@ args = 0, pretend = 0, frame = 0
+ 160              		@ frame_needed = 0, uses_anonymous_args = 0
+ 161              		@ link register save eliminated.
+ 162              		.loc 1 12 30 view .LVU21
+ 163 0000 7047     		bx	lr
+ 164              		.cfi_endproc
+ 165              	.LFE71:
+ 167              		.section	.text.PendSV_Handler,"ax",%progbits
+ 168              		.align	1
+ 169              		.global	PendSV_Handler
+ 170              		.syntax unified
+ 171              		.thumb
+ 172              		.thumb_func
+ 174              	PendSV_Handler:
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 4
+
+
+ 175              	.LFB72:
+  13:Core/Src/stm32f1xx_it.c **** void PendSV_Handler(void) {}
+ 176              		.loc 1 13 27 view -0
+ 177              		.cfi_startproc
+ 178              		@ args = 0, pretend = 0, frame = 0
+ 179              		@ frame_needed = 0, uses_anonymous_args = 0
+ 180              		@ link register save eliminated.
+ 181              		.loc 1 13 28 view .LVU23
+ 182 0000 7047     		bx	lr
+ 183              		.cfi_endproc
+ 184              	.LFE72:
+ 186              		.section	.text.SysTick_Handler,"ax",%progbits
+ 187              		.align	1
+ 188              		.global	SysTick_Handler
+ 189              		.syntax unified
+ 190              		.thumb
+ 191              		.thumb_func
+ 193              	SysTick_Handler:
+ 194              	.LFB73:
+  14:Core/Src/stm32f1xx_it.c **** 
+  15:Core/Src/stm32f1xx_it.c **** void SysTick_Handler(void)
+  16:Core/Src/stm32f1xx_it.c **** {
+ 195              		.loc 1 16 1 view -0
+ 196              		.cfi_startproc
+ 197              		@ args = 0, pretend = 0, frame = 0
+ 198              		@ frame_needed = 0, uses_anonymous_args = 0
+ 199 0000 08B5     		push	{r3, lr}
+ 200              	.LCFI0:
+ 201              		.cfi_def_cfa_offset 8
+ 202              		.cfi_offset 3, -8
+ 203              		.cfi_offset 14, -4
+  17:Core/Src/stm32f1xx_it.c ****     HAL_IncTick();
+ 204              		.loc 1 17 5 view .LVU25
+ 205 0002 FFF7FEFF 		bl	HAL_IncTick
+ 206              	.LVL0:
+  18:Core/Src/stm32f1xx_it.c **** }
+ 207              		.loc 1 18 1 is_stmt 0 view .LVU26
+ 208 0006 08BD     		pop	{r3, pc}
+ 209              		.cfi_endproc
+ 210              	.LFE73:
+ 212              		.section	.text.TIM2_IRQHandler,"ax",%progbits
+ 213              		.align	1
+ 214              		.global	TIM2_IRQHandler
+ 215              		.syntax unified
+ 216              		.thumb
+ 217              		.thumb_func
+ 219              	TIM2_IRQHandler:
+ 220              	.LFB74:
+  19:Core/Src/stm32f1xx_it.c **** 
+  20:Core/Src/stm32f1xx_it.c **** void TIM2_IRQHandler(void)
+  21:Core/Src/stm32f1xx_it.c **** {
+ 221              		.loc 1 21 1 is_stmt 1 view -0
+ 222              		.cfi_startproc
+ 223              		@ args = 0, pretend = 0, frame = 0
+ 224              		@ frame_needed = 0, uses_anonymous_args = 0
+ 225 0000 08B5     		push	{r3, lr}
+ 226              	.LCFI1:
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 5
+
+
+ 227              		.cfi_def_cfa_offset 8
+ 228              		.cfi_offset 3, -8
+ 229              		.cfi_offset 14, -4
+  22:Core/Src/stm32f1xx_it.c ****     HAL_TIM_IRQHandler(&htim2);
+ 230              		.loc 1 22 5 view .LVU28
+ 231 0002 0248     		ldr	r0, .L17
+ 232 0004 FFF7FEFF 		bl	HAL_TIM_IRQHandler
+ 233              	.LVL1:
+  23:Core/Src/stm32f1xx_it.c **** }
+ 234              		.loc 1 23 1 is_stmt 0 view .LVU29
+ 235 0008 08BD     		pop	{r3, pc}
+ 236              	.L18:
+ 237 000a 00BF     		.align	2
+ 238              	.L17:
+ 239 000c 00000000 		.word	htim2
+ 240              		.cfi_endproc
+ 241              	.LFE74:
+ 243              		.text
+ 244              	.Letext0:
+ 245              		.file 2 "D:\\GOMULU\\STM32CubeCLT_1.21.0\\GNU-tools-for-STM32\\bin\\../lib/gcc/arm-none-eabi/14.3.
+ 246              		.file 3 "D:\\GOMULU\\STM32CubeCLT_1.21.0\\GNU-tools-for-STM32\\bin\\../lib/gcc/arm-none-eabi/14.3.
+ 247              		.file 4 "Drivers/CMSIS/Device/ST/STM32F1xx/Include/stm32f103xb.h"
+ 248              		.file 5 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_def.h"
+ 249              		.file 6 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_dma.h"
+ 250              		.file 7 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_tim.h"
+ 251              		.file 8 "Drivers/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal.h"
+ARM GAS  C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s 			page 6
+
+
+DEFINED SYMBOLS
+                            *ABS*:00000000 stm32f1xx_it.c
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:19     .text.NMI_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:25     .text.NMI_Handler:00000000 NMI_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:38     .text.HardFault_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:44     .text.HardFault_Handler:00000000 HardFault_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:61     .text.MemManage_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:67     .text.MemManage_Handler:00000000 MemManage_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:84     .text.BusFault_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:90     .text.BusFault_Handler:00000000 BusFault_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:107    .text.UsageFault_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:113    .text.UsageFault_Handler:00000000 UsageFault_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:130    .text.SVC_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:136    .text.SVC_Handler:00000000 SVC_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:149    .text.DebugMon_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:155    .text.DebugMon_Handler:00000000 DebugMon_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:168    .text.PendSV_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:174    .text.PendSV_Handler:00000000 PendSV_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:187    .text.SysTick_Handler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:193    .text.SysTick_Handler:00000000 SysTick_Handler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:213    .text.TIM2_IRQHandler:00000000 $t
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:219    .text.TIM2_IRQHandler:00000000 TIM2_IRQHandler
+C:\Users\nefiy\AppData\Local\Temp\ccVdmLE8.s:239    .text.TIM2_IRQHandler:0000000c $d
+
+UNDEFINED SYMBOLS
+HAL_IncTick
+HAL_TIM_IRQHandler
+htim2
